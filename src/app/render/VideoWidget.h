@@ -6,10 +6,9 @@
 
 #include <memory>
 
+#include "QtMetaTypes.h"
 #include "core/ControlTypes.h"
 #include "render/D3D11Renderer.h"
-
-Q_DECLARE_METATYPE(pcm::control::NormPoint)
 
 namespace pcm {
 

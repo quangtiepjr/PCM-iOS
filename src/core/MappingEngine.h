@@ -48,7 +48,7 @@ private:
     int acquireSlot(int owner);
     void releaseSlot(int owner);
     int slotOf(int owner) const;
-    void emit(control::TouchPhase ph, int slot, NormPoint p);
+    void emitTouch(control::TouchPhase ph, int slot, NormPoint p);
     void warn(const std::string& w);
 
     void handleJoystick(int idx);

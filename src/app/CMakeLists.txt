@@ -8,6 +8,7 @@ qt_standard_project_setup()
 
 set(PCM_APP_SOURCES
     main.cpp
+    QtMetaTypes.h
     AppController.cpp       AppController.h
     AppSettings.cpp         AppSettings.h
     CrashHandler.cpp        CrashHandler.h

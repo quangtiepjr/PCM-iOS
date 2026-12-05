@@ -33,7 +33,7 @@ void MappingEngine::setMouseLocked(bool locked) {
         for (int i = 0; i < static_cast<int>(profile_.mappings.size()); ++i) {
             const auto& m = profile_.mappings[static_cast<size_t>(i)];
             if (m.type == MappingType::MouseLook && m.key == 0 && slotOf(i) >= 0) {
-                emit(TouchPhase::Up, slotOf(i), fingerPos_[i]);
+                emitTouch(TouchPhase::Up, slotOf(i), fingerPos_[i]);
                 releaseSlot(i);
             }
         }
@@ -73,7 +73,7 @@ void MappingEngine::releaseSlot(int owner) {
     fingerPos_.erase(owner);
 }
 
-void MappingEngine::emit(TouchPhase ph, int slot, NormPoint p) {
+void MappingEngine::emitTouch(TouchPhase ph, int slot, NormPoint p) {
     p.x = std::clamp(p.x, 0.f, 1.f);
     p.y = std::clamp(p.y, 0.f, 1.f);
     if (sink_) sink_(TouchCmd{ph, slot, p});
@@ -110,11 +110,11 @@ bool MappingEngine::onKey(InputCode code, bool down, int64_t nowUs) {
                 if (down) {
                     const int s = acquireSlot(i);
                     if (s >= 0) {
-                        emit(TouchPhase::Down, s, m.point);
+                        emitTouch(TouchPhase::Down, s, m.point);
                         fingerPos_[i] = m.point;
                     }
                 } else if (slotOf(i) >= 0) {
-                    emit(TouchPhase::Up, slotOf(i), m.point);
+                    emitTouch(TouchPhase::Up, slotOf(i), m.point);
                     releaseSlot(i);
                 }
                 break;
@@ -133,7 +133,7 @@ bool MappingEngine::onKey(InputCode code, bool down, int64_t nowUs) {
                 if (!down || autoRepeat || slotOf(i) >= 0) break;
                 const int s = acquireSlot(i);
                 if (s < 0) break;
-                emit(TouchPhase::Down, s, m.point);
+                emitTouch(TouchPhase::Down, s, m.point);
                 fingerPos_[i] = m.point;
                 const int64_t dur = std::max<int64_t>(16'000, static_cast<int64_t>(m.durationMs) * 1000);
                 const int steps = static_cast<int>(std::max<int64_t>(1, dur / kSwipeStepUs));
@@ -158,7 +158,7 @@ bool MappingEngine::onKey(InputCode code, bool down, int64_t nowUs) {
                 if (!down || autoRepeat) break;
                 lookToggled_[i] = !lookToggled_[i];
                 if (!lookToggled_[i] && slotOf(i) >= 0) {
-                    emit(TouchPhase::Up, slotOf(i), fingerPos_[i]);
+                    emitTouch(TouchPhase::Up, slotOf(i), fingerPos_[i]);
                     releaseSlot(i);
                 }
                 break;
@@ -173,7 +173,7 @@ void MappingEngine::handleJoystick(int i) {
     const float dy = static_cast<float>(isPressed(m.down)) - static_cast<float>(isPressed(m.up));
     if (dx == 0.f && dy == 0.f) {
         if (slotOf(i) >= 0) {
-            emit(TouchPhase::Up, slotOf(i), fingerPos_[i]);
+            emitTouch(TouchPhase::Up, slotOf(i), fingerPos_[i]);
             releaseSlot(i);
         }
         return;
@@ -184,9 +184,9 @@ void MappingEngine::handleJoystick(int i) {
     if (s < 0) {
         s = acquireSlot(i);
         if (s < 0) return;
-        emit(TouchPhase::Down, s, m.point);
+        emitTouch(TouchPhase::Down, s, m.point);
     }
-    emit(TouchPhase::Move, s, target);
+    emitTouch(TouchPhase::Move, s, target);
     fingerPos_[i] = target;
 }
 
@@ -210,7 +210,7 @@ bool MappingEngine::onMouseRelative(int dx, int dy, int64_t /*nowUs*/) {
     if (s < 0) {
         s = acquireSlot(idx);
         if (s < 0) return true;
-        emit(TouchPhase::Down, s, m.point);
+        emitTouch(TouchPhase::Down, s, m.point);
         fingerPos_[idx] = m.point;
     }
     NormPoint pos = offsetPoint(fingerPos_[idx], static_cast<float>(dx) * g, static_cast<float>(dy) * g);
@@ -220,11 +220,11 @@ bool MappingEngine::onMouseRelative(int dx, int dy, int64_t /*nowUs*/) {
                         pos.y >= 1.f - kEdgeMargin;
     if (std::sqrt(ddx * ddx + ddy * ddy) > m.radius || atEdge) {
         // Lift and put the finger back on the anchor: the game sees a new drag.
-        emit(TouchPhase::Up, s, fingerPos_[idx]);
-        emit(TouchPhase::Down, s, m.point);
+        emitTouch(TouchPhase::Up, s, fingerPos_[idx]);
+        emitTouch(TouchPhase::Down, s, m.point);
         pos = offsetPoint(m.point, static_cast<float>(dx) * g, static_cast<float>(dy) * g);
     }
-    emit(TouchPhase::Move, s, pos);
+    emitTouch(TouchPhase::Move, s, pos);
     fingerPos_[idx] = pos;
     return true;
 }
@@ -236,7 +236,7 @@ void MappingEngine::tick(int64_t nowUs) {
         size_t done = 0;
         while (done < scheduled_.size() && scheduled_[done].atUs <= nowUs) {
             const Scheduled& e = scheduled_[done];
-            emit(e.cmd.phase, e.cmd.slot, e.cmd.p);
+            emitTouch(e.cmd.phase, e.cmd.slot, e.cmd.p);
             if (e.cmd.phase == TouchPhase::Up) releaseSlot(e.owner);
             else fingerPos_[e.owner] = e.cmd.p;
             ++done;
@@ -250,7 +250,7 @@ void MappingEngine::tick(int64_t nowUs) {
         const Mapping& m = profile_.mappings[static_cast<size_t>(i)];
         const int s = acquireSlot(i);
         if (s < 0) continue;
-        emit(TouchPhase::Down, s, m.point);
+        emitTouch(TouchPhase::Down, s, m.point);
         fingerPos_[i] = m.point;
         scheduled_.push_back({nowUs + kTapHoldUs, i, TouchCmd{TouchPhase::Up, s, m.point}});
         kv.second = nowUs + std::max<int64_t>(40'000, static_cast<int64_t>(m.intervalMs) * 1000);
@@ -262,7 +262,7 @@ void MappingEngine::releaseAll() {
         auto it = fingerPos_.find(kv.first);
         NormPoint p = it != fingerPos_.end() ? it->second
                                              : profile_.mappings[static_cast<size_t>(kv.first)].point;
-        emit(TouchPhase::Up, kv.second, p);
+        emitTouch(TouchPhase::Up, kv.second, p);
     }
     slotOwner_.clear();
     fingerPos_.clear();

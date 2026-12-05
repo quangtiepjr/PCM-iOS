@@ -81,7 +81,8 @@ jobs:
           cmake --preset windows-release
 
       - name: Build
-        run: cmake --build --preset windows-release
+        # -k 0: keep going so one CI run reports every compile error
+        run: cmake --build --preset windows-release -- -k 0
 
       - name: Unit tests
         run: ctest --preset windows-release

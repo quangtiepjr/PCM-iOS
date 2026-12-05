@@ -14,9 +14,8 @@
 #include <QObject>
 #include <QString>
 
+#include "QtMetaTypes.h"
 #include "core/ControlTypes.h"
-
-Q_DECLARE_METATYPE(pcm::control::BackendState)
 
 namespace pcm {
 

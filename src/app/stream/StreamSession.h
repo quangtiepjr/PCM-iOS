@@ -17,10 +17,8 @@
 #include "core/FrameQueue.h"
 #include "core/PcmProtocol.h"
 #include "core/Stats.h"
+#include "QtMetaTypes.h"
 #include "transport/Transport.h"
-
-Q_DECLARE_METATYPE(pcm::proto::Hello)
-Q_DECLARE_METATYPE(pcm::proto::VideoConfig)
 
 namespace pcm {
 
