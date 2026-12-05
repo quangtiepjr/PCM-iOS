@@ -53,7 +53,8 @@ MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent),
     c_->attachVideo(mirror_->video());
 
     connect(nav_, &QListWidget::currentRowChanged, stack_, &QStackedWidget::setCurrentIndex);
-    connect(dashboard, &DashboardPage::navigate, nav_, &QListWidget::setCurrentRow);
+    // setCurrentRow is overloaded, so connect through a lambda.
+    connect(dashboard, &DashboardPage::navigate, nav_, [this](int row) { nav_->setCurrentRow(row); });
     connect(mirror_, &MirrorPage::fullscreenRequested, this, &MainWindow::toggleFullscreen);
     connect(mirror_, &MirrorPage::sendTextRequested, this, &MainWindow::promptSendText);
     connect(settings, &SettingsPage::themeChanged, this, &MainWindow::retheme);
