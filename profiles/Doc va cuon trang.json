@@ -1,0 +1,12 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Doc va cuon trang",
+  "app": "Safari, Facebook, tin tuc",
+  "landscape": false,
+  "mappings": [
+    { "type": "swipe", "label": "Cuộn xuống", "key": "PageDown", "x": 0.5, "y": 0.75, "x2": 0.5, "y2": 0.3, "durationMs": 160 },
+    { "type": "swipe", "label": "Cuộn lên", "key": "PageUp", "x": 0.5, "y": 0.3, "x2": 0.5, "y2": 0.75, "durationMs": 160 },
+    { "type": "swipe", "label": "Trang trước", "key": "Backspace", "x": 0.01, "y": 0.5, "x2": 0.6, "y2": 0.5, "durationMs": 200 },
+    { "type": "tap", "label": "Thanh trạng thái (lên đầu)", "key": "Home", "x": 0.5, "y": 0.01 }
+  ]
+}

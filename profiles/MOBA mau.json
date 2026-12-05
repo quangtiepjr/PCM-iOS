@@ -1,0 +1,16 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "MOBA mau",
+  "app": "Mẫu cho game MOBA ngang (chỉnh lại vị trí theo game)",
+  "landscape": true,
+  "mappings": [
+    { "type": "joystick", "label": "Di chuyển", "up": "W", "down": "S", "left": "A", "right": "D", "x": 0.16, "y": 0.72, "radius": 0.12 },
+    { "type": "tap", "label": "Đánh thường", "key": "Space", "x": 0.88, "y": 0.80 },
+    { "type": "tap", "label": "Chiêu 1", "key": "Q", "x": 0.74, "y": 0.86 },
+    { "type": "tap", "label": "Chiêu 2", "key": "E", "x": 0.77, "y": 0.68 },
+    { "type": "tap", "label": "Chiêu 3", "key": "R", "x": 0.86, "y": 0.58 },
+    { "type": "tap", "label": "Bổ trợ", "key": "F", "x": 0.64, "y": 0.90 },
+    { "type": "tap", "label": "Về nhà", "key": "B", "x": 0.52, "y": 0.92 },
+    { "type": "tap", "label": "Bản đồ", "key": "Tab", "x": 0.08, "y": 0.12 }
+  ]
+}

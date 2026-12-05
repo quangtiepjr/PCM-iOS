@@ -1,0 +1,69 @@
+# XcodeGen spec:  brew install xcodegen && xcodegen generate && open PCMCompanion.xcodeproj
+# Change the bundle IDs / App Group to your own (also in Shared/SharedSettings.swift).
+name: PCMCompanion
+options:
+  bundleIdPrefix: com.example.pcmios
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.10"
+    MARKETING_VERSION: "0.9.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""          # your Apple Team ID
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"   # iPhone
+targets:
+  PCMCompanion:
+    type: application
+    platform: iOS
+    sources:
+      - PCMCompanion
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.pcmios.PCMCompanion
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+    info:
+      path: PCMCompanion/Info.plist
+      properties:
+        CFBundleDisplayName: PCM Companion
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+    entitlements:
+      path: PCMCompanion/PCMCompanion.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.example.pcmios
+    dependencies:
+      - target: PCMBroadcast
+        embed: true
+
+  PCMBroadcast:
+    type: app-extension
+    platform: iOS
+    sources:
+      - PCMBroadcast
+      - Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.pcmios.PCMCompanion.PCMBroadcast
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: PCMBroadcast/Info.plist
+      properties:
+        CFBundleDisplayName: PCM Broadcast
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.broadcast-services-upload
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).SampleHandler
+          RPBroadcastProcessMode: RPBroadcastProcessModeSampleBuffer
+    entitlements:
+      path: PCMBroadcast/PCMBroadcast.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.com.example.pcmios
