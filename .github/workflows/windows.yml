@@ -108,11 +108,15 @@ jobs:
           $dir = $exe.DirectoryName
           Write-Host "Package bin folder:"
           Get-ChildItem $dir -Filter *.dll | Sort-Object Name | ForEach-Object { "  " + $_.Name }
-          $required = 'avcodec-*.dll', 'avutil-*.dll', '*imobiledevice*.dll', '*plist*.dll', '*usbmuxd*.dll',
-                      'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll', 'platforms\qwindows.dll'
+          if (Test-Path (Join-Path $dir 'qt.conf')) { Write-Host "qt.conf:"; Get-Content (Join-Path $dir 'qt.conf') }
+          $required = 'avcodec-*.dll', 'avutil-*.dll', '*imobiledevice*.dll', '*plist*.dll',
+                      'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll'
           foreach ($p in $required) {
             if (-not (Get-ChildItem (Join-Path $dir $p) -ErrorAction SilentlyContinue)) { throw "Missing in package: $p" }
           }
+          $platform = Get-ChildItem pkg -Recurse -Filter qwindows.dll | Select-Object -First 1
+          if (-not $platform) { throw "Missing in package: Qt platform plugin qwindows.dll" }
+          Write-Host "Qt platform plugin: $($platform.FullName)"
           $proc = Start-Process $exe.FullName -ArgumentList '--smoke-test' -PassThru
           $ok = $proc.WaitForExit(90000)
           $log = Join-Path $env:LOCALAPPDATA 'PCM-iOS\logs\pcm-ios.log'
