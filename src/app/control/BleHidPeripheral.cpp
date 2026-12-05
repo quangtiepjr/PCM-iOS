@@ -17,6 +17,7 @@
 #include <winrt/Windows.Devices.Bluetooth.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.h>
+#include <winrt/Windows.Foundation.Metadata.h>
 #include <winrt/Windows.Storage.Streams.h>
 
 #include "core/HidDescriptor.h"
@@ -47,6 +48,61 @@ struct BleHidPeripheral::Impl {
     gatt::GattLocalCharacteristic consumer{nullptr};
     std::vector<gatt::GattLocalCharacteristic> keepAlive;
     std::atomic<int> subscribers{0};
+
+    // Link tuning (Windows 11+): ask the iPhone for the shortest connection
+    // interval. The request holds only while these objects are alive.
+    bt::BluetoothLEDevice linkDevice{nullptr};
+    bt::BluetoothLEPreferredConnectionParametersRequest linkRequest{nullptr};
+    winrt::event_token linkToken{};
+
+    void logLinkParams(const char* when) {
+        try {
+            const auto p = linkDevice.GetConnectionParameters();
+            PCM_INFO(kLog, "BLE connection {}: interval {:.2f} ms, peripheral latency {}, timeout {} ms", when,
+                     p.ConnectionInterval() * 1.25, p.ConnectionLatency(), p.LinkTimeout() * 10);
+        } catch (...) {
+        }
+    }
+
+    void tuneLink() {
+        namespace meta = winrt::Windows::Foundation::Metadata;
+        try {
+            auto clients = mouse.SubscribedClients();
+            if (clients.Size() == 0) return;
+            if (!meta::ApiInformation::IsMethodPresent(L"Windows.Devices.Bluetooth.BluetoothLEDevice",
+                                                       L"RequestPreferredConnectionParameters")) {
+                PCM_INFO(kLog, "link tuning needs Windows 11; keeping the iPhone's default connection interval");
+                return;
+            }
+            linkDevice = bt::BluetoothLEDevice::FromIdAsync(clients.GetAt(0).Session().DeviceId().Id()).get();
+            if (!linkDevice) {
+                PCM_WARN(kLog, "link tuning: no device object for the iPhone");
+                return;
+            }
+            logLinkParams("before tuning");
+            linkToken = linkDevice.ConnectionParametersChanged(
+                [this](bt::BluetoothLEDevice const&, winrt::Windows::Foundation::IInspectable const&) {
+                    logLinkParams("changed");
+                });
+            linkRequest = linkDevice.RequestPreferredConnectionParameters(
+                bt::BluetoothLEPreferredConnectionParameters::ThroughputOptimized());
+            PCM_INFO(kLog, "link tuning: requested ThroughputOptimized (status {})",
+                     static_cast<int>(linkRequest.Status()));
+        } catch (const winrt::hresult_error& e) {
+            PCM_WARN(kLog, "link tuning failed: {}", winrt::to_string(e.message()));
+        }
+    }
+
+    void releaseLink() {
+        try {
+            if (linkDevice && linkToken.value) linkDevice.ConnectionParametersChanged(linkToken);
+            if (linkRequest) linkRequest.Close();
+        } catch (...) {
+        }
+        linkToken = {};
+        linkRequest = nullptr;
+        linkDevice = nullptr;
+    }
 
     gatt::GattLocalCharacteristic make(uint16_t uuid, gatt::GattCharacteristicProperties props,
                                        const std::vector<uint8_t>& value) {
@@ -187,7 +243,18 @@ void BleHidPeripheral::run() {
     int sentInWindow = 0;
     size_t maxQueued = 0;
     double notifyMsSum = 0;
+    bool linkTuned = false;
     while (running_) {
+        // Once the iPhone subscribes, ask for the shortest connection interval:
+        // it bounds both input latency and how many reports per second fit.
+        const bool subscribed = impl_->subscribers.load() > 0;
+        if (subscribed && !linkTuned) {
+            linkTuned = true;
+            impl_->tuneLink();
+        } else if (!subscribed && linkTuned) {
+            linkTuned = false;
+            impl_->releaseLink();
+        }
         std::pair<uint8_t, std::vector<uint8_t>> item;
         {
             std::unique_lock<std::mutex> lk(m_);
@@ -228,6 +295,7 @@ void BleHidPeripheral::run() {
             PCM_WARN(kLog, "notify failed: {}", winrt::to_string(e.message()));
         }
     }
+    impl_->releaseLink();
     try {
         if (impl_->provider) impl_->provider.StopAdvertising();
     } catch (...) {
