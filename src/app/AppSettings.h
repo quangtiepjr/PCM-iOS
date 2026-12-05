@@ -1,0 +1,52 @@
+// Persistent settings (INI file in %APPDATA%\PCM-iOS). Contains no device
+// secrets: pair records live in Apple's own store (docs/SECURITY.md).
+#pragma once
+
+#include <QString>
+
+namespace pcm {
+
+struct AppSettings {
+    // Streaming
+    QString codec = "h264";        // "h264" | "hevc"
+    int fps = 60;
+    int bitrateMbps = 12;
+    int maxLongSide = 0;           // 0 = native resolution
+    int keyframeIntervalMs = 2000;
+    bool lowLatency = true;
+    bool hwDecode = true;
+    bool autoQuality = true;
+    bool autoStartMirroring = true;
+    bool gamingMode = false;
+    int devicePort = 41720;
+    QString debugTcpEndpoint;      // "127.0.0.1:41720" -> use tools/fake_device.py instead of usbmux
+
+    // UI
+    QString theme = "system";      // "system" | "light" | "dark"
+    bool minimizeToTray = false;
+    bool notifications = true;
+    bool verboseLog = false;
+    bool showOverlayStats = true;
+
+    // Control
+    QString backend = "hid-bridge";  // "none" | "hid-bridge" | "win-ble" | "wda"
+    QString comPort;
+    int bridgeMode = 0;             // bridge::Mode
+    double countsPerPoint = 1.0;
+    int maxStep = 24;
+    int rehomeEvery = 0;
+    bool ctrlAsCommand = true;
+    int rightClick = 0;             // InputRouter::RightClick
+    bool hoverFollow = false;
+    double lookSensitivity = 1.0;
+    int wdaPort = 8100;
+    QString activeProfile;
+    bool mappingEnabled = false;
+
+    static AppSettings load();
+    void save() const;
+    static QString dataDir();     // %APPDATA%\PCM-iOS
+    static QString logDir();      // %LOCALAPPDATA%\PCM-iOS\logs
+};
+
+}  // namespace pcm

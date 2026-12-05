@@ -1,0 +1,236 @@
+#include "MainWindow.h"
+
+#include <QApplication>
+#include <QCloseEvent>
+#include <QHBoxLayout>
+#include <QInputDialog>
+#include <QMenu>
+#include <QShortcut>
+#include <QStatusBar>
+
+#include "AppController.h"
+#include "Pages.h"
+#include "Theme.h"
+#include "device/DeviceManager.h"
+#include "input/InputRouter.h"
+#include "perf/PerfMonitor.h"
+#include "render/VideoWidget.h"
+
+namespace pcm::ui {
+
+namespace {
+enum PageIndex { kDashboard, kDevices, kMirror, kInput, kKeyMap, kPerf, kSettings };
+}
+
+MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent), c_(c) {
+    setWindowTitle(QStringLiteral("PCM-iOS"));
+    setWindowIcon(glyphIcon(Glyph::Phone, accent()));
+    resize(1280, 820);
+    setMinimumSize(900, 600);
+
+    auto* central = new QWidget;
+    auto* h = new QHBoxLayout(central);
+    h->setContentsMargins(0, 0, 0, 0);
+    h->setSpacing(0);
+    buildSidebar();
+    h->addWidget(sidebar_);
+
+    stack_ = new QStackedWidget;
+    auto* dashboard = new DashboardPage(c_);
+    mirror_ = new MirrorPage(c_);
+    keymap_ = new KeyMappingPage(c_);
+    auto* settings = new SettingsPage(c_);
+    stack_->addWidget(dashboard);
+    stack_->addWidget(new DevicesPage(c_));
+    stack_->addWidget(mirror_);
+    stack_->addWidget(new InputPage(c_));
+    stack_->addWidget(keymap_);
+    stack_->addWidget(new PerformancePage(c_));
+    stack_->addWidget(settings);
+    h->addWidget(stack_, 1);
+    setCentralWidget(central);
+
+    c_->attachVideo(mirror_->video());
+
+    connect(nav_, &QListWidget::currentRowChanged, stack_, &QStackedWidget::setCurrentIndex);
+    connect(dashboard, &DashboardPage::navigate, nav_, &QListWidget::setCurrentRow);
+    connect(mirror_, &MirrorPage::fullscreenRequested, this, &MainWindow::toggleFullscreen);
+    connect(mirror_, &MirrorPage::sendTextRequested, this, &MainWindow::promptSendText);
+    connect(settings, &SettingsPage::themeChanged, this, &MainWindow::retheme);
+    nav_->setCurrentRow(kDashboard);
+
+    // Status bar
+    sbDevice_ = new QLabel(tr("Chưa có iPhone"));
+    sbStream_ = new QLabel(tr("Chưa phát"));
+    sbControl_ = new QLabel;
+    sbStats_ = new QLabel;
+    statusBar()->addWidget(sbDevice_);
+    statusBar()->addWidget(sbStream_, 1);
+    statusBar()->addPermanentWidget(sbControl_);
+    statusBar()->addPermanentWidget(sbStats_);
+
+    auto updateDevice = [this] {
+        const QString u = c_->devices()->activeUdid();
+        sbDevice_->setText(u.isEmpty() || !c_->devices()->hasDevice(u)
+                               ? tr("Chưa có iPhone")
+                               : QStringLiteral("📱 ") + c_->devices()->device(u).title());
+    };
+    connect(c_->devices(), &DeviceManager::deviceUpdated, this, updateDevice);
+    connect(c_->devices(), &DeviceManager::deviceRemoved, this, updateDevice);
+    connect(c_->devices(), &DeviceManager::activeChanged, this, updateDevice);
+    connect(c_, &AppController::streamStateChanged, this, [this](const QString& t, bool streaming) {
+        sbStream_->setText(t);
+        if (streaming && stack_->currentIndex() == kDashboard) nav_->setCurrentRow(kMirror);
+    });
+    connect(c_, &AppController::backendStatus, this, [this](const QString& t, bool ready) {
+        sbControl_->setText((ready ? QStringLiteral("🖱 ") : QStringLiteral("🖱✕ ")) + t.left(48));
+        sbControl_->setToolTip(t);
+    });
+    connect(c_->perf(), &PerfMonitor::updated, this, [this](const PerfSnapshot& p) {
+        if (p.presentFps <= 0) {
+            sbStats_->clear();
+            return;
+        }
+        sbStats_->setText(QStringLiteral("%1 FPS  %2 Mb/s  %3")
+                              .arg(p.presentFps, 0, 'f', 0)
+                              .arg(p.bitrateMbps, 0, 'f', 1)
+                              .arg(p.clockValid ? QStringLiteral("%1 ms").arg(p.glassMs, 0, 'f', 0) : QString()));
+    });
+    connect(c_, &AppController::notify, this, &MainWindow::showNotification);
+    connect(c_, &AppController::screenshotSaved, this,
+            [this](const QString& path) { showNotification(tr("Đã chụp màn hình"), path); });
+    connect(c_->input(), &InputRouter::mappingWarning, this,
+            [this](const QString& w) { statusBar()->showMessage(w, 5000); });
+    connect(c_->input(), &InputRouter::textRouteInfo, this,
+            [this](const QString& w) { statusBar()->showMessage(w, 4000); });
+    connect(c_->perf(), &PerfMonitor::qualityChanged, this,
+            [this](int, const QString& why) { statusBar()->showMessage(why, 5000); });
+    connect(c_, &AppController::mappingChanged, keymap_, [this](bool, const QString&) { mirror_->refreshProfiles(); });
+
+    // Tray
+    tray_ = new QSystemTrayIcon(windowIcon(), this);
+    auto* menu = new QMenu(this);
+    menu->addAction(tr("Hiện PCM-iOS"), this, [this] {
+        showNormal();
+        activateWindow();
+    });
+    menu->addAction(tr("Bắt đầu / dừng phản chiếu"), c_, &AppController::toggleMirroring);
+    menu->addSeparator();
+    menu->addAction(tr("Thoát"), this, [this] {
+        quitting_ = true;
+        close();
+    });
+    tray_->setContextMenu(menu);
+    tray_->setToolTip(QStringLiteral("PCM-iOS"));
+    connect(tray_, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
+        if (r == QSystemTrayIcon::Trigger) {
+            showNormal();
+            activateWindow();
+        }
+    });
+    tray_->show();
+
+    buildShortcuts();
+}
+
+void MainWindow::buildSidebar() {
+    sidebar_ = new QWidget;
+    sidebar_->setObjectName("sidebar");
+    sidebar_->setFixedWidth(232);
+    auto* v = new QVBoxLayout(sidebar_);
+    v->setContentsMargins(0, 6, 0, 10);
+    v->setSpacing(0);
+    auto* title = new QLabel(QStringLiteral("PCM-iOS"));
+    title->setObjectName("appTitle");
+    auto* sub = new QLabel(tr("PC Mirroring for iOS"));
+    sub->setObjectName("appSubtitle");
+    v->addWidget(title);
+    v->addWidget(sub);
+    nav_ = new QListWidget;
+    nav_->setObjectName("nav");
+    nav_->setIconSize(QSize(20, 20));
+    const struct {
+        Glyph g;
+        const char* text;
+    } items[] = {
+        {Glyph::Home, QT_TR_NOOP("Tổng quan")},        {Glyph::Phone, QT_TR_NOOP("Thiết bị")},
+        {Glyph::Screen, QT_TR_NOOP("Phản chiếu")},     {Glyph::Mouse, QT_TR_NOOP("Bàn phím & chuột")},
+        {Glyph::Game, QT_TR_NOOP("Key Mapping")},      {Glyph::Speed, QT_TR_NOOP("Hiệu suất")},
+        {Glyph::Settings, QT_TR_NOOP("Cài đặt")},
+    };
+    for (const auto& it : items) nav_->addItem(new QListWidgetItem(glyphIcon(it.g), tr(it.text)));
+    v->addWidget(nav_, 1);
+}
+
+void MainWindow::buildShortcuts() {
+    auto add = [this](const QKeySequence& seq, auto fn) {
+        auto* s = new QShortcut(seq, this);
+        s->setContext(Qt::ApplicationShortcut);
+        connect(s, &QShortcut::activated, this, fn);
+    };
+    add(QKeySequence(Qt::Key_F11), [this] { toggleFullscreen(); });
+    add(QKeySequence("Ctrl+Alt+F"), [this] { toggleFullscreen(); });
+    add(QKeySequence("Ctrl+Alt+H"), [this] { c_->systemAction(control::SystemAction::Home); });
+    add(QKeySequence("Ctrl+Alt+M"), [this] {
+        auto* v = mirror_->video();
+        c_->setMouseLock(!v->mouseLocked());
+    });
+    add(QKeySequence("Ctrl+Alt+K"), [this] { c_->setMappingEnabled(!c_->settings().mappingEnabled); });
+    add(QKeySequence("Ctrl+Alt+G"), [this] { c_->setGamingMode(!c_->gamingMode()); });
+    add(QKeySequence("Ctrl+Alt+S"), [this] { c_->screenshot(); });
+    add(QKeySequence("Ctrl+Alt+T"), [this] { promptSendText(); });
+}
+
+void MainWindow::toggleFullscreen() {
+    fullscreen_ = !fullscreen_;
+    sidebar_->setVisible(!fullscreen_);
+    statusBar()->setVisible(!fullscreen_);
+    mirror_->controlStrip()->setVisible(!fullscreen_);
+    if (fullscreen_) {
+        wasMaximized_ = isMaximized();
+        nav_->setCurrentRow(kMirror);
+        showFullScreen();
+        mirror_->video()->setFocus();
+    } else if (wasMaximized_) {
+        showMaximized();
+    } else {
+        showNormal();
+    }
+}
+
+void MainWindow::showNotification(const QString& title, const QString& message) {
+    if (!c_->settings().notifications) {
+        statusBar()->showMessage(title + ": " + message, 5000);
+        return;
+    }
+    if (tray_ && QSystemTrayIcon::supportsMessages()) tray_->showMessage(title, message, QSystemTrayIcon::Information, 4000);
+    statusBar()->showMessage(title + ": " + message, 5000);
+}
+
+void MainWindow::promptSendText() {
+    bool ok = false;
+    const QString text = QInputDialog::getMultiLineText(
+        this, tr("Gửi văn bản tới iPhone"),
+        tr("Văn bản (hỗ trợ tiếng Việt, emoji khi PCM Broadcast đang chạy). Ô nhập liệu trên iPhone phải đang được chọn:"),
+        {}, &ok);
+    if (ok && !text.isEmpty()) c_->sendText(text);
+    mirror_->video()->setFocus();
+}
+
+void MainWindow::retheme() {
+    applyTheme(c_->settings().theme);
+    const Glyph glyphs[] = {Glyph::Home, Glyph::Phone, Glyph::Screen, Glyph::Mouse, Glyph::Game, Glyph::Speed, Glyph::Settings};
+    for (int i = 0; i < nav_->count() && i < 7; ++i) nav_->item(i)->setIcon(glyphIcon(glyphs[i]));
+}
+
+void MainWindow::closeEvent(QCloseEvent* e) {
+    if (c_->settings().minimizeToTray && !quitting_ && tray_ && tray_->isVisible()) {
+        hide();
+        e->ignore();
+        return;
+    }
+    c_->stopMirroring();
+    e->accept();
+}
+
+}  // namespace pcm::ui

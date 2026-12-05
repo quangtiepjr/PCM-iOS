@@ -1,0 +1,36 @@
+#pragma once
+
+#include <QColor>
+#include <QIcon>
+#include <QString>
+
+namespace pcm::ui {
+
+enum class Glyph : ushort {
+    Home = 0xE80F,
+    Phone = 0xE8EA,
+    Screen = 0xE7F4,
+    Keyboard = 0xE765,
+    Game = 0xE7FC,
+    Speed = 0xEC4A,
+    Settings = 0xE713,
+    Play = 0xE768,
+    Stop = 0xE71A,
+    FullScreen = 0xE740,
+    Rotate = 0xE7AD,
+    Camera = 0xE722,
+    Mouse = 0xE962,
+    Text = 0xE8D2,
+    Lock = 0xE72E,
+    Back = 0xE72B,
+    Apps = 0xE71D,
+};
+
+// "system" | "light" | "dark"
+void applyTheme(const QString& name);
+bool isDark();
+QColor accent();
+// Icon drawn from Segoe Fluent Icons (Windows 11) / Segoe MDL2 Assets (Windows 10).
+QIcon glyphIcon(Glyph g, const QColor& color = QColor());
+
+}  // namespace pcm::ui
