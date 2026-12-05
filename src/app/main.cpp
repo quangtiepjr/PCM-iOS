@@ -6,6 +6,7 @@
 #include <QMessageBox>
 #include <QSharedMemory>
 #include <QStandardPaths>
+#include <QTimer>
 
 #include "AppController.h"
 #include "AppSettings.h"
@@ -46,6 +47,15 @@ int main(int argc, char* argv[]) {
     }
     pcm::ui::MainWindow window(&controller);
     window.show();
+
+    // CI/installer check: start every module, then exit cleanly. A missing DLL
+    // makes the process fail before reaching this point.
+    if (app.arguments().contains("--smoke-test")) {
+        QTimer::singleShot(4000, &app, [&app] {
+            PCM_INFO("app", "smoke test OK");
+            app.exit(0);
+        });
+    }
 
     const int rc = app.exec();
     PCM_INFO("app", "exit {}", rc);
