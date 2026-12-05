@@ -1,0 +1,23 @@
+build/
+out/
+.vs/
+.vscode/
+.vcpkg/
+.deps/
+vcpkg_installed/
+CMakeUserPresets.json
+*.user
+*.aps
+
+# iOS
+ios-companion/*.xcodeproj
+ios-companion/build/
+ios-companion/Payload/
+*.ipa
+
+# firmware
+firmware/**/.pio/
+
+# test media
+*.h264
+*.h265

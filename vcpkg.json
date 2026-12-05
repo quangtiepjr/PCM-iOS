@@ -1,0 +1,26 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "pcm-ios",
+  "version-string": "0.9.0",
+  "description": "PC Mirroring for iOS - native dependencies",
+  "dependencies": [
+    "libimobiledevice",
+    "libusbmuxd",
+    "libplist",
+    "spdlog"
+  ],
+  "features": {
+    "vcpkg-ffmpeg": {
+      "description": "Build FFmpeg (avcodec) with vcpkg instead of using a prebuilt LGPL shared package",
+      "dependencies": [
+        { "name": "ffmpeg", "default-features": false, "features": ["avcodec"] }
+      ]
+    },
+    "vcpkg-qt": {
+      "description": "Build Qt 6 with vcpkg instead of using the Qt online installer",
+      "dependencies": [
+        { "name": "qtbase", "default-features": false, "features": ["widgets", "network", "gui", "png", "freetype"] }
+      ]
+    }
+  }
+}
