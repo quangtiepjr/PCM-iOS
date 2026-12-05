@@ -9,7 +9,7 @@
 | Ninja | 1.11+ | Đi kèm VS ("C++ CMake tools") |
 | Qt | 6.5+ (khuyến nghị 6.8 LTS), bản **MSVC 2022 64-bit** | Qt Online Installer; chỉ cần Qt Base |
 | vcpkg | bản mới | `git clone https://github.com/microsoft/vcpkg && .\vcpkg\bootstrap-vcpkg.bat` |
-| FFmpeg | 7.x **LGPL shared** có D3D11VA | `scripts/build.ps1` tự tải bản BtbN; hoặc dùng feature `vcpkg-ffmpeg` |
+| FFmpeg | 8.x trở lên, bản **LGPL shared** có D3D11VA | `scripts/build.ps1` tự tải bản BtbN; hoặc dùng feature `vcpkg-ffmpeg` |
 | NSIS | 3.x | Chỉ khi muốn tạo bộ cài `.exe` |
 
 Thư viện do vcpkg cài theo `vcpkg.json`: libimobiledevice, libusbmuxd, libplist, libimobiledevice-glue, OpenSSL, spdlog.
@@ -38,7 +38,7 @@ build\release\PCM-iOS-0.9.0-win64.exe    ← bộ cài NSIS (nếu có makensis)
 ```powershell
 $env:VCPKG_ROOT = "C:\src\vcpkg"
 $env:QTDIR      = "C:\Qt\6.8.1\msvc2022_64"
-$env:FFMPEG_ROOT = "C:\libs\ffmpeg-n7.1-latest-win64-lgpl-shared-7.1"
+$env:FFMPEG_ROOT = "C:\libs\ffmpeg-n8.1-latest-win64-lgpl-shared-8.1"
 
 cmake --preset windows-release      # vcpkg tự cài dependency ở bước này
 cmake --build --preset windows-release

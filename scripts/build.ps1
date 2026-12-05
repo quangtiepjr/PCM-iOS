@@ -50,7 +50,14 @@ if (-not $FFmpegRoot) {
         Write-Host "==> Tải FFmpeg LGPL shared (BtbN) có D3D11VA"
         New-Item -ItemType Directory -Force (Join-Path $root ".deps") | Out-Null
         $zip = Join-Path $root ".deps\ffmpeg.zip"
-        Invoke-WebRequest "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-lgpl-shared-7.1.zip" -OutFile $zip
+        $rel = Invoke-RestMethod https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest -Headers @{ "User-Agent" = "pcm-ios" }
+        $asset = $rel.assets |
+            Where-Object { $_.name -match '^ffmpeg-n[0-9.]+-latest-win64-lgpl-shared-[0-9.]+\.zip$' } |
+            Sort-Object { [version]($_.name -replace '^ffmpeg-n([0-9.]+)-.*$', '$1') } -Descending |
+            Select-Object -First 1
+        if (-not $asset) { throw "Không tìm thấy bản FFmpeg LGPL shared cho win64" }
+        Write-Host "    $($asset.name)"
+        Invoke-WebRequest $asset.browser_download_url -OutFile $zip
         Expand-Archive $zip -DestinationPath (Join-Path $root ".deps") -Force
         $dir = Get-ChildItem (Join-Path $root ".deps") -Directory | Where-Object Name -like "ffmpeg-*" | Select-Object -First 1
         Move-Item $dir.FullName $FFmpegRoot -Force

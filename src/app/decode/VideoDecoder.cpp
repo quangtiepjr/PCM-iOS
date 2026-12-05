@@ -67,7 +67,9 @@ bool VideoDecoder::open(proto::Codec codec, D3D11Renderer* renderer, bool prefer
     ctx_->opaque = this;
     // Output every frame as soon as it is decoded; the companion never emits B-frames.
     ctx_->flags |= AV_CODEC_FLAG_LOW_DELAY;
+#ifdef AV_CODEC_FLAG2_FAST
     ctx_->flags2 |= AV_CODEC_FLAG2_FAST;
+#endif
 
     hardware_ = false;
     hwRejected_ = false;

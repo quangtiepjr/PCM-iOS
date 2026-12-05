@@ -1,0 +1,33 @@
+name: PCM Companion (iOS)
+
+on:
+  push:
+    paths: ["ios-companion/**", ".github/workflows/ios-companion.yml"]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        working-directory: ios-companion
+        run: xcodegen generate
+      - name: Build (unsigned)
+        working-directory: ios-companion
+        run: |
+          xcodebuild -project PCMCompanion.xcodeproj -scheme PCMCompanion -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Package unsigned IPA
+        working-directory: ios-companion
+        run: |
+          mkdir -p Payload
+          cp -R build/Build/Products/Release-iphoneos/PCMCompanion.app Payload/
+          zip -qry PCMCompanion-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCMCompanion-unsigned-ipa
+          path: ios-companion/PCMCompanion-unsigned.ipa

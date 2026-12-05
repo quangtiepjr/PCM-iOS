@@ -33,8 +33,6 @@ jobs:
     name: PCM-iOS.exe + portable ZIP + installer
     runs-on: windows-2022
     needs: core-and-protocol
-    env:
-      FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-lgpl-shared-7.1.zip
     steps:
       - uses: actions/checkout@v4
 
@@ -47,8 +45,19 @@ jobs:
 
       - name: FFmpeg (LGPL, shared, with D3D11VA)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          Invoke-WebRequest $env:FFMPEG_URL -OutFile ffmpeg.zip
+          # BtbN only keeps the newest releases: pick the newest stable LGPL shared build.
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; "User-Agent" = "pcm-ios-ci" }
+          $rel = Invoke-RestMethod https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest -Headers $headers
+          $asset = $rel.assets |
+            Where-Object { $_.name -match '^ffmpeg-n[0-9.]+-latest-win64-lgpl-shared-[0-9.]+\.zip$' } |
+            Sort-Object { [version]($_.name -replace '^ffmpeg-n([0-9.]+)-.*$', '$1') } -Descending |
+            Select-Object -First 1
+          if (-not $asset) { throw "No stable win64 LGPL shared FFmpeg build found" }
+          Write-Host "Using $($asset.name)"
+          Invoke-WebRequest $asset.browser_download_url -OutFile ffmpeg.zip
           Expand-Archive ffmpeg.zip -DestinationPath C:\ffmpeg
           $dir = (Get-ChildItem C:\ffmpeg -Directory | Select-Object -First 1).FullName
           "FFMPEG_ROOT=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append

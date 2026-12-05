@@ -3,7 +3,7 @@
 # Works with:
 #   * vcpkg (toolchain puts installed/<triplet> on CMAKE_PREFIX_PATH)
 #   * a prebuilt "shared" FFmpeg package, e.g. BtbN lgpl-shared builds:
-#       cmake -DPCM_FFMPEG_ROOT=C:/libs/ffmpeg-n7.1-win64-lgpl-shared-7.1 ...
+#       cmake -DPCM_FFMPEG_ROOT=C:/libs/ffmpeg-n8.1-latest-win64-lgpl-shared-8.1 ...
 #
 # Sets PCM_FFMPEG_BIN_DIR (DLL folder, used when packaging).
 
