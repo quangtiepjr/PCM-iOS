@@ -89,7 +89,8 @@ add_custom_command(TARGET PCM-iOS POST_BUILD
 # ---------------------------------------------------------------------------
 # Install / packaging: portable ZIP + NSIS installer (cmake --build . --target package)
 # ---------------------------------------------------------------------------
-# Layout:  <prefix>/bin/PCM-iOS.exe (+ DLLs, Qt plugins, profiles)   <prefix>/docs, README, licenses
+# Layout:  <prefix>/bin/PCM-iOS.exe (+ DLLs, qt.conf, profiles)   <prefix>/plugins (Qt)
+#          <prefix>/docs, README, licenses
 set(CMAKE_INSTALL_BINDIR bin)
 include(GNUInstallDirs)
 install(TARGETS PCM-iOS RUNTIME DESTINATION bin)
@@ -125,6 +126,15 @@ install(CODE [[
         message(STATUS "Unresolved (system) DLLs: ${missing}")
     endif()
 ]])
+
+# MSVC C++ runtime (vcruntime140*.dll, msvcp140*.dll) next to the exe, so the
+# portable ZIP runs on a clean Windows without the VC++ Redistributable.
+# The UCRT is part of Windows 10/11.
+if(MSVC)
+    set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION bin)
+    set(CMAKE_INSTALL_UCRT_LIBRARIES OFF)
+    include(InstallRequiredSystemLibraries)
+endif()
 
 set(CPACK_PACKAGE_NAME "PCM-iOS")
 set(CPACK_PACKAGE_VENDOR "PCM-iOS")

@@ -2,8 +2,13 @@ name: HID bridge firmware
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]          # path filters are not applied to tag pushes
     paths: ["firmware/**", ".github/workflows/firmware.yml"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -14,7 +19,22 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install platformio
       - run: pio run -d firmware/hid-bridge
+      - name: Name binaries by board
+        run: |
+          mkdir -p out
+          for d in firmware/hid-bridge/.pio/build/*/; do
+            env=$(basename "$d")
+            cp "$d/firmware.bin" "out/hid-bridge-$env.bin"
+          done
+          ls -l out
       - uses: actions/upload-artifact@v4
         with:
           name: hid-bridge-firmware
-          path: firmware/hid-bridge/.pio/build/*/firmware.bin
+          path: out/*.bin
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: PCM-iOS ${{ github.ref_name }}
+          body_path: docs/RELEASE_NOTES.md
+          files: out/*.bin
