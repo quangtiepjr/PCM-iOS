@@ -24,7 +24,7 @@ PerformancePage::PerformancePage(AppController* c, QWidget* parent) : QWidget(pa
     render_ = new MetricTile(tr("Thời gian render"), "ms");
     rtt_ = new MetricTile(tr("Khứ hồi USB (RTT)"), "ms");
     input_ = new MetricTile(tr("Độ trễ điều khiển ước tính"), "ms");
-    cpu_ = new MetricTile(tr("CPU của PCM-iOS"), "%");
+    cpu_ = new MetricTile(tr("CPU của easyMirror"), "%");
     ram_ = new MetricTile(tr("Bộ nhớ"), "MB");
     const QList<MetricTile*> tiles{fps_, bitrate_, glass_, decode_, render_, rtt_, input_, cpu_, ram_};
     for (int i = 0; i < tiles.size(); ++i) grid->addWidget(tiles[i], i / 3, i % 3);
@@ -41,7 +41,7 @@ PerformancePage::PerformancePage(AppController* c, QWidget* parent) : QWidget(pa
 
     auto* lat = makeCard(tr("Đo độ trễ chạm → hình thực tế"), &b);
     b->addWidget(mutedLabel(tr(
-        "Trên iPhone mở PCM Companion → \"Đo độ trễ\" (màn hình đen, chuyển trắng khi được chạm). PCM-iOS chạm vào giữa "
+        "Trên iPhone mở easyMirror → \"Đo độ trễ\" (màn hình đen, chuyển trắng khi được chạm). easyMirror chạm vào giữa "
         "màn hình qua backend điều khiển và đo thời gian tới khi khung hình trắng được giải mã trên PC. 10 mẫu.")));
     latencyBtn_ = new QPushButton(tr("Bắt đầu đo"));
     latencyBtn_->setObjectName("primary");

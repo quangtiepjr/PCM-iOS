@@ -3,6 +3,7 @@
 #include <QDesktopServices>
 #include <QFile>
 #include <QHBoxLayout>
+#include <QIcon>
 #include <QUrl>
 
 #include "Pages.h"
@@ -38,13 +39,20 @@ AboutPage::AboutPage(QWidget* parent) : QWidget(parent) {
     root->addWidget(pageTitle(tr("Giới thiệu & Credits")));
 
     QVBoxLayout* b = nullptr;
-    auto* app = makeCard(tr("PCM-iOS"), &b);
-    auto* name = new QLabel(tr("PCM-iOS %1 — PC Mirroring for iOS").arg(QApplication::applicationVersion()));
+    auto* app = makeCard(tr("easyMirror"), &b);
+    auto* head = new QHBoxLayout;
+    head->setSpacing(14);
+    auto* logo = new QLabel;
+    logo->setPixmap(QIcon(QStringLiteral(":/branding/logo.png")).pixmap(QSize(64, 64)));
+    logo->setFixedSize(64, 64);
+    auto* name = new QLabel(tr("easyMirror %1 — iPhone trên màn hình PC").arg(QApplication::applicationVersion()));
     QFont f = name->font();
     f.setPointSizeF(f.pointSizeF() * 1.25);
     f.setBold(true);
     name->setFont(f);
-    b->addWidget(name);
+    head->addWidget(logo);
+    head->addWidget(name, 1);
+    b->addLayout(head);
     b->addWidget(mutedLabel(tr("Phản chiếu và điều khiển iPhone trên Windows qua cáp USB, kèm Key Mapping cho game. "
                                "Không thu thập dữ liệu, không gửi gì ra Internet.")));
     b->addWidget(linkLabel(tr("Mã nguồn: %1").arg(a(kRepo, QStringLiteral("github.com/quangtiepjr/PCM-iOS")))));
@@ -54,7 +62,7 @@ AboutPage::AboutPage(QWidget* parent) : QWidget(parent) {
     auto* author = linkLabel(tr("<b>Tác giả:</b> quangtiepjr — %1").arg(a(kAuthorGitHub, QStringLiteral("github.com/quangtiepjr"))));
     b->addWidget(author);
     b->addWidget(linkLabel(tr("<b>Phát triển cùng Claude AI</b> (Anthropic) — %1. Claude cùng thiết kế kiến trúc, viết "
-                              "mã nguồn, firmware, ứng dụng PCM Companion, hệ thống build và tài liệu của dự án.")
+                              "mã nguồn, firmware, ứng dụng easyMirror, hệ thống build và tài liệu của dự án.")
                                .arg(a(kClaude, QStringLiteral("claude.ai")))));
     auto* quote = mutedLabel(tr("“Nếu không có Claude AI, tôi đã không thể hoàn thành dự án này.” — quangtiepjr"));
     QFont qf = quote->font();
@@ -89,8 +97,8 @@ AboutPage::AboutPage(QWidget* parent) : QWidget(parent) {
         b->addWidget(linkLabel(QStringLiteral("%1 — %2 — %3")
                                    .arg(a(QString::fromLatin1(p.url), QString::fromUtf8(p.name)),
                                         QString::fromLatin1(p.license), QString::fromLatin1(p.url).toHtmlEscaped())));
-    b->addWidget(mutedLabel(tr("Chi tiết giấy phép: THIRD_PARTY_NOTICES.md trong thư mục cài đặt. PCM-iOS phát hành "
-                               "theo giấy phép MIT. iPhone, iOS, AssistiveTouch là thương hiệu của Apple Inc.; PCM-iOS "
+    b->addWidget(mutedLabel(tr("Chi tiết giấy phép: THIRD_PARTY_NOTICES.md trong thư mục cài đặt. easyMirror phát hành "
+                               "theo giấy phép MIT. iPhone, iOS, AssistiveTouch là thương hiệu của Apple Inc.; easyMirror "
                                "không liên kết với Apple.")));
     root->addWidget(oss);
     root->addStretch();

@@ -14,7 +14,7 @@
 namespace pcm {
 
 namespace {
-constexpr const char* kLabel = "PCM-iOS";
+constexpr const char* kLabel = "easyMirror";
 constexpr const char* kLog = "device";
 
 QString qs(const std::optional<std::string>& s) {
@@ -103,7 +103,7 @@ void DeviceManager::stop() {
 void DeviceManager::eventCallback(const idevice_event_t* event, void* userData) {
     auto* self = static_cast<DeviceManager*>(userData);
     if (!event || !event->udid) return;
-    if (event->conn_type != CONNECTION_USBMUXD) return;  // PCM-iOS is a cable-first tool
+    if (event->conn_type != CONNECTION_USBMUXD) return;  // easyMirror is a cable-first tool
     const QString udid = QString::fromUtf8(event->udid);
     const int type = static_cast<int>(event->event);
     QMetaObject::invokeMethod(

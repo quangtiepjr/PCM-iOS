@@ -1,6 +1,6 @@
 // ReplayKit broadcast upload extension: captures the whole iPhone screen
 // (system broadcast started from Control Center or the app's picker),
-// encodes it and serves it to PCM-iOS over the USB cable.
+// encodes it and serves it to easyMirror over the USB cable.
 //
 // Memory: upload extensions are limited to ~50 MB. Nothing is buffered here
 // beyond the encoder; under back-pressure frames are dropped, never queued.
@@ -22,7 +22,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
     override func broadcastStarted(withSetupInfo setupInfo: [String: NSObject]?) {
         SharedSettings.broadcastActive = true
         SharedSettings.hostConnected = false
-        SharedSettings.lastStatus = "Đang chờ PCM-iOS trên máy tính…"
+        SharedSettings.lastStatus = "Đang chờ easyMirror trên máy tính…"
 
         server.onConnected = { [weak self] in self?.hostConnected() }
         server.onDisconnected = { [weak self] in self?.hostDisconnected() }
@@ -80,7 +80,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
             osVersion: UIDevice.current.systemVersion)
         server.send(pcmMessage(.hello, payload: hello))
         SharedSettings.hostConnected = true
-        SharedSettings.lastStatus = "PCM-iOS đã kết nối"
+        SharedSettings.lastStatus = "easyMirror đã kết nối"
         startStats()
     }
 
@@ -93,7 +93,7 @@ final class SampleHandler: RPBroadcastSampleHandler {
         statsTimer?.cancel()
         statsTimer = nil
         SharedSettings.hostConnected = false
-        SharedSettings.lastStatus = "Mất kết nối với PCM-iOS, đang chờ…"
+        SharedSettings.lastStatus = "Mất kết nối với easyMirror, đang chờ…"
     }
 
     private func handle(_ m: PCMMessage) {

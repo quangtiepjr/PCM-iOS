@@ -38,7 +38,7 @@ void disableBackgroundThrottling() {
             return;
         }
     }
-    PCM_INFO("perf", "Windows power throttling (EcoQoS) disabled for PCM-iOS");
+    PCM_INFO("perf", "Windows power throttling (EcoQoS) disabled for easyMirror");
 }
 
 }  // namespace pcm::sys

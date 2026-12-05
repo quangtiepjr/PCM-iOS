@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PCM fake device — speaks the PCM wire protocol v1 like the iPhone companion.
 
-Lets you develop and test PCM-iOS (receiver, decoder, renderer, perf overlay)
+Lets you develop and test easyMirror (receiver, decoder, renderer, perf overlay)
 without an iPhone:
 
     # 1. make a test stream (Annex-B, no B-frames, like VideoToolbox real-time)
@@ -9,7 +9,7 @@ without an iPhone:
            -tune zerolatency -bf 0 -g 120 -pix_fmt yuv420p test.h264
     # 2. serve it
     python3 tools/fake_device.py test.h264 --width 1170 --height 2532 --fps 60
-    # 3. start PCM-iOS with:   PCM-iOS.exe --fake-device 127.0.0.1:41720
+    # 3. start easyMirror with:   easyMirror.exe --fake-device 127.0.0.1:41720
     #    (or Settings > Advanced > "Nguồn giả lập (TCP)")
 
 Without a file, --synthetic sends framing-valid dummy NAL units (not decodable),

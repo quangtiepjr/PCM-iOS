@@ -1,6 +1,7 @@
-// PCM-iOS — PC Mirroring for iOS
+// easyMirror — iPhone trên màn hình PC
 // Entry point: logging, crash handler, theme, main window.
 #include <QApplication>
+#include <QIcon>
 #include <QDir>
 #include <QLocale>
 #include <QMessageBox>
@@ -18,27 +19,29 @@
 #include "ui/Theme.h"
 
 #ifndef PCM_VERSION
-#define PCM_VERSION "0.10.0"
+#define PCM_VERSION "0.11.0"
 #endif
 
 int main(int argc, char* argv[]) {
     QApplication::setHighDpiScaleFactorRoundingPolicy(Qt::HighDpiScaleFactorRoundingPolicy::PassThrough);
     QApplication app(argc, argv);
-    QApplication::setApplicationName("PCM-iOS");
+    QApplication::setApplicationName("easyMirror");
     QApplication::setApplicationVersion(PCM_VERSION);
+    QApplication::setWindowIcon(QIcon(QStringLiteral(":/branding/logo.png")));
     QApplication::setQuitOnLastWindowClosed(true);
 
     // One instance per user: two copies would fight over the same iPhone port.
-    QSharedMemory single("PCM-iOS-single-instance");
+    QSharedMemory single("easyMirror-single-instance");
     if (!single.create(1)) {
-        QMessageBox::information(nullptr, "PCM-iOS", QObject::tr("PCM-iOS đang chạy (xem khay hệ thống)."));
+        QMessageBox::information(nullptr, "easyMirror", QObject::tr("easyMirror đang chạy (xem khay hệ thống)."));
         return 0;
     }
 
     pcm::installCrashHandler(QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + "/crash");
+    pcm::AppSettings::migrateFromOldName();
     const pcm::AppSettings boot = pcm::AppSettings::load();
     pcm::log::init(pcm::AppSettings::logDir().toStdString(), boot.verboseLog || app.arguments().contains("--verbose"));
-    PCM_INFO("app", "PCM-iOS {} starting", PCM_VERSION);
+    PCM_INFO("app", "easyMirror {} starting", PCM_VERSION);
     pcm::sys::disableBackgroundThrottling();
 
     pcm::ui::applyTheme(boot.theme);

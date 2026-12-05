@@ -1,7 +1,7 @@
 import ReplayKit
 import SwiftUI
 
-/// The system broadcast picker, pre-selecting the PCM Broadcast extension.
+/// The system broadcast picker, pre-selecting the easyMirror extension.
 /// Starting a system broadcast always requires this explicit user action —
 /// iOS offers no API to start screen capture silently.
 struct BroadcastPicker: UIViewRepresentable {

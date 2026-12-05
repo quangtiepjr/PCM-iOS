@@ -1,5 +1,5 @@
 // Key Mapping Module — persistence. One JSON file per profile in
-// %APPDATA%\PCM-iOS\keymaps (format: docs/INPUT_GUIDE.md §5).
+// %APPDATA%\easyMirror\keymaps (format: docs/INPUT_GUIDE.md §5).
 #pragma once
 
 #include <QJsonObject>

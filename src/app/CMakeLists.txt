@@ -1,4 +1,4 @@
-# PCM-iOS desktop application (Windows 10/11 x64)
+# easyMirror desktop application (Windows 10/11 x64)
 
 find_package(Qt6 6.5 REQUIRED COMPONENTS Core Gui Widgets Network)
 find_package(PcmFFmpeg REQUIRED)        # cmake/FindPcmFFmpeg.cmake
@@ -30,6 +30,7 @@ set(PCM_APP_SOURCES
     control/HidBridgeBackend.cpp control/HidBridgeBackend.h
     control/WdaBackend.cpp      control/WdaBackend.h
     mapping/KeyMapStore.cpp  mapping/KeyMapStore.h
+    mapping/EmulatorImport.cpp mapping/EmulatorImport.h
     perf/PerfMonitor.cpp     perf/PerfMonitor.h
     perf/SystemTuning.cpp    perf/SystemTuning.h
     perf/UiWatchdog.cpp      perf/UiWatchdog.h
@@ -45,8 +46,9 @@ set(PCM_APP_SOURCES
     ui/PerformancePage.cpp
     ui/SettingsPage.cpp
     ui/AboutPage.cpp
+    ui/ShortcutsPage.cpp
     ui/MainWindow.cpp        ui/MainWindow.h
-    resources/pcm-ios.rc
+    resources/easymirror.rc
 )
 
 if(PCM_ENABLE_WINRT_BLE)
@@ -55,22 +57,24 @@ if(PCM_ENABLE_WINRT_BLE)
         control/WinBleHidBackend.cpp control/WinBleHidBackend.h)
 endif()
 
-qt_add_executable(PCM-iOS WIN32 ${PCM_APP_SOURCES})
+qt_add_executable(easyMirror WIN32 ${PCM_APP_SOURCES})
 
-target_include_directories(PCM-iOS PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
-target_compile_definitions(PCM-iOS PRIVATE
+target_include_directories(easyMirror PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+# Logo shared with the iPhone app (rendered from branding/easymirror-icon.svg by tools/render_icons.py).
+qt_add_resources(easyMirror "branding" PREFIX "/branding" BASE resources FILES resources/logo.png)
+target_compile_definitions(easyMirror PRIVATE
     PCM_VERSION="${PROJECT_VERSION}"
     NOMINMAX WIN32_LEAN_AND_MEAN UNICODE _UNICODE)
 if(PCM_ENABLE_WINRT_BLE)
-    target_compile_definitions(PCM-iOS PRIVATE PCM_ENABLE_WINRT_BLE)
+    target_compile_definitions(easyMirror PRIVATE PCM_ENABLE_WINRT_BLE)
     # C++/WinRT projection headers ship with the Windows SDK.
     set_source_files_properties(control/BleHidPeripheral.cpp PROPERTIES
         COMPILE_OPTIONS "/bigobj"
         SKIP_AUTOMOC ON)
 endif()
-pcm_set_warnings(PCM-iOS)
+pcm_set_warnings(easyMirror)
 
-target_link_libraries(PCM-iOS PRIVATE
+target_link_libraries(easyMirror PRIVATE
     pcm_core
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
     PcmFFmpeg::avcodec PcmFFmpeg::avutil
@@ -78,35 +82,48 @@ target_link_libraries(PCM-iOS PRIVATE
     d3d11 dxgi d3dcompiler d2d1 dwrite avrt
     setupapi dbghelp winmm psapi ws2_32)
 
-# Release builds ship PCM-iOS.pdb next to the exe so the UI watchdog and crash
+# Release builds ship easyMirror.pdb next to the exe so the UI watchdog and crash
 # reports can name functions (/Z7 keeps Ninja's parallel compiles PDB-free).
 if(MSVC)
-    target_compile_options(PCM-iOS PRIVATE $<$<CONFIG:Release>:/Z7>)
-    target_link_options(PCM-iOS PRIVATE $<$<CONFIG:Release>:/DEBUG:FULL /OPT:REF /OPT:ICF>)
+    target_compile_options(easyMirror PRIVATE $<$<CONFIG:Release>:/Z7>)
+    target_link_options(easyMirror PRIVATE $<$<CONFIG:Release>:/DEBUG:FULL /OPT:REF /OPT:ICF>)
 endif()
 if(PCM_ENABLE_WINRT_BLE)
-    target_link_libraries(PCM-iOS PRIVATE windowsapp)
+    target_link_libraries(easyMirror PRIVATE windowsapp)
 endif()
 
-set_target_properties(PCM-iOS PROPERTIES
-    OUTPUT_NAME "PCM-iOS"
+# Emulator key-map import tests (need Qt Core, so they live with the app).
+if(PCM_BUILD_TESTS)
+    add_executable(easymirror_import_tests
+        ${PROJECT_SOURCE_DIR}/tests/test_main.cpp
+        ${PROJECT_SOURCE_DIR}/tests/test_import.cpp
+        mapping/EmulatorImport.cpp mapping/EmulatorImport.h)
+    target_include_directories(easymirror_import_tests PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR} ${PROJECT_SOURCE_DIR}/tests)
+    target_link_libraries(easymirror_import_tests PRIVATE pcm_core Qt6::Core)
+    pcm_set_warnings(easymirror_import_tests)
+    add_test(NAME easymirror_import_tests COMMAND easymirror_import_tests)
+endif()
+
+set_target_properties(easyMirror PROPERTIES
+    OUTPUT_NAME "easyMirror"
     VS_DEBUGGER_ENVIRONMENT "PATH=$<TARGET_FILE_DIR:Qt6::Core>;%PATH%")
 
 # Bundled sample key-map profiles next to the executable.
-add_custom_command(TARGET PCM-iOS POST_BUILD
+add_custom_command(TARGET easyMirror POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory
-            ${PROJECT_SOURCE_DIR}/profiles $<TARGET_FILE_DIR:PCM-iOS>/profiles)
+            ${PROJECT_SOURCE_DIR}/profiles $<TARGET_FILE_DIR:easyMirror>/profiles)
 
 # ---------------------------------------------------------------------------
 # Install / packaging: portable ZIP + NSIS installer (cmake --build . --target package)
 # ---------------------------------------------------------------------------
-# Layout:  <prefix>/bin/PCM-iOS.exe (+ DLLs, qt.conf, profiles)   <prefix>/plugins (Qt)
+# Layout:  <prefix>/bin/easyMirror.exe (+ DLLs, qt.conf, profiles)   <prefix>/plugins (Qt)
 #          <prefix>/docs, README, licenses
 set(CMAKE_INSTALL_BINDIR bin)
 include(GNUInstallDirs)
-install(TARGETS PCM-iOS RUNTIME DESTINATION bin)
+install(TARGETS easyMirror RUNTIME DESTINATION bin)
 if(MSVC)
-    install(FILES $<TARGET_PDB_FILE:PCM-iOS> DESTINATION bin OPTIONAL)
+    install(FILES $<TARGET_PDB_FILE:easyMirror> DESTINATION bin OPTIONAL)
 endif()
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/profiles DESTINATION bin)
 install(FILES
@@ -117,7 +134,7 @@ install(FILES
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/docs DESTINATION .)
 
 # Qt plugins/DLLs (windeployqt under the hood)
-qt_generate_deploy_app_script(TARGET PCM-iOS OUTPUT_SCRIPT PCM_DEPLOY_SCRIPT NO_UNSUPPORTED_PLATFORM_ERROR)
+qt_generate_deploy_app_script(TARGET easyMirror OUTPUT_SCRIPT PCM_DEPLOY_SCRIPT NO_UNSUPPORTED_PLATFORM_ERROR)
 install(SCRIPT ${PCM_DEPLOY_SCRIPT})
 # Third-party DLLs (FFmpeg, libimobiledevice, libplist, libusbmuxd, OpenSSL, spdlog)
 set(PCM_RUNTIME_DLL_DIRS ${PCM_FFMPEG_BIN_DIR})
@@ -127,7 +144,7 @@ endif()
 install(CODE "set(PCM_RUNTIME_DLL_DIRS \"${PCM_RUNTIME_DLL_DIRS}\")")
 install(CODE [[
     file(GET_RUNTIME_DEPENDENCIES
-        EXECUTABLES "${CMAKE_INSTALL_PREFIX}/bin/PCM-iOS.exe"
+        EXECUTABLES "${CMAKE_INSTALL_PREFIX}/bin/easyMirror.exe"
         RESOLVED_DEPENDENCIES_VAR deps
         UNRESOLVED_DEPENDENCIES_VAR missing
         DIRECTORIES ${PCM_RUNTIME_DLL_DIRS}
@@ -150,19 +167,19 @@ if(MSVC)
     include(InstallRequiredSystemLibraries)
 endif()
 
-set(CPACK_PACKAGE_NAME "PCM-iOS")
-set(CPACK_PACKAGE_VENDOR "PCM-iOS")
-set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "PC Mirroring for iOS")
+set(CPACK_PACKAGE_NAME "easyMirror")
+set(CPACK_PACKAGE_VENDOR "easyMirror")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "iPhone trên màn hình PC")
 set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
-set(CPACK_PACKAGE_INSTALL_DIRECTORY "PCM-iOS")
-set(CPACK_PACKAGE_EXECUTABLES "PCM-iOS" "PCM-iOS")
+set(CPACK_PACKAGE_INSTALL_DIRECTORY "easyMirror")
+set(CPACK_PACKAGE_EXECUTABLES "easyMirror" "easyMirror")
 set(CPACK_RESOURCE_FILE_LICENSE ${PROJECT_SOURCE_DIR}/LICENSE)
 set(CPACK_GENERATOR "ZIP;NSIS")
-set(CPACK_PACKAGE_FILE_NAME "PCM-iOS-${PROJECT_VERSION}-win64")
+set(CPACK_PACKAGE_FILE_NAME "easyMirror-${PROJECT_VERSION}-win64")
 set(CPACK_NSIS_ENABLE_UNINSTALL_BEFORE_INSTALL ON)
-set(CPACK_NSIS_MUI_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/pcm-ios.ico)
-set(CPACK_NSIS_INSTALLED_ICON_NAME "bin\\\\PCM-iOS.exe")
-set(CPACK_NSIS_DISPLAY_NAME "PCM-iOS")
-set(CPACK_NSIS_CREATE_ICONS_EXTRA "CreateShortCut '$DESKTOP\\\\PCM-iOS.lnk' '$INSTDIR\\\\bin\\\\PCM-iOS.exe'")
-set(CPACK_NSIS_DELETE_ICONS_EXTRA "Delete '$DESKTOP\\\\PCM-iOS.lnk'")
+set(CPACK_NSIS_MUI_ICON ${CMAKE_CURRENT_SOURCE_DIR}/resources/easymirror.ico)
+set(CPACK_NSIS_INSTALLED_ICON_NAME "bin\\\\easyMirror.exe")
+set(CPACK_NSIS_DISPLAY_NAME "easyMirror")
+set(CPACK_NSIS_CREATE_ICONS_EXTRA "CreateShortCut '$DESKTOP\\\\easyMirror.lnk' '$INSTDIR\\\\bin\\\\easyMirror.exe'")
+set(CPACK_NSIS_DELETE_ICONS_EXTRA "Delete '$DESKTOP\\\\easyMirror.lnk'")
 include(CPack)

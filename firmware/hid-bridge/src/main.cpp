@@ -1,6 +1,6 @@
-// PCM-iOS BLE HID bridge — ESP32-S3 + NimBLE-Arduino 2.x
+// easyMirror BLE HID bridge — ESP32-S3 + NimBLE-Arduino 2.x
 //
-// USB CDC (from PCM-iOS)  ──►  frames  ──►  BLE HID reports (to the iPhone)
+// USB CDC (from easyMirror)  ──►  frames  ──►  BLE HID reports (to the iPhone)
 //
 // The iPhone sees a standard Bluetooth mouse/keyboard. With AssistiveTouch
 // enabled, the mouse drives the on-screen pointer and clicks act as taps.
@@ -84,9 +84,9 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 };
 
 void setupBle() {
-    const char* name = mode == bridge::KeyboardOnly ? "PCM-iOS Keyboard"
-                       : mode == bridge::MouseOnly  ? "PCM-iOS Mouse"
-                                                    : "PCM-iOS HID";
+    const char* name = mode == bridge::KeyboardOnly ? "easyMirror Keyboard"
+                       : mode == bridge::MouseOnly  ? "easyMirror Mouse"
+                                                    : "easyMirror HID";
     NimBLEDevice::init(name);
     NimBLEDevice::setPower(9);  // dBm; the iPhone sits next to the PC
     NimBLEDevice::setSecurityAuth(true, false, true);  // bonding, no MITM, LE Secure Connections
@@ -95,7 +95,7 @@ void setupBle() {
     server = NimBLEDevice::createServer();
     server->setCallbacks(new ServerCallbacks());
     hid = new NimBLEHIDDevice(server);
-    hid->setManufacturer("PCM-iOS");
+    hid->setManufacturer("easyMirror");
     hid->setPnp(0x02, 0x303A, 0x8001, 0x0100);  // USB-IF VID source, Espressif VID
     hid->setHidInfo(0x00, 0x01);
 
@@ -189,7 +189,7 @@ void setup() {
     mode = static_cast<bridge::Mode>(prefs.getUChar("mode", bridge::Composite));
     if (mode > bridge::MouseOnly) mode = bridge::Composite;
     setupBle();
-    logLine("PCM-iOS HID bridge ready");
+    logLine("easyMirror HID bridge ready");
 }
 
 void loop() {

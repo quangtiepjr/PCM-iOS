@@ -74,7 +74,7 @@ DashboardPage::DashboardPage(AppController* c, QWidget* parent) : QWidget(parent
     b->addWidget(new QLabel(tr(
         "1. Cài \"Apple Devices\" (Microsoft Store) hoặc iTunes để có Apple Mobile Device Support.\n"
         "2. Cắm iPhone, mở khóa và chạm \"Tin cậy\" khi được hỏi.\n"
-        "3. Cài PCM Companion trên iPhone, mở app và bấm \"Bắt đầu phát\" (ReplayKit).\n"
+        "3. Cài easyMirror trên iPhone, mở app và bấm \"Bắt đầu phát\" (ReplayKit).\n"
         "4. Điều khiển: cắm bridge BLE HID, ghép nối Bluetooth trên iPhone và bật AssistiveTouch.\n"
         "Chi tiết: docs/FIRST_CONNECTION.md")));
     root->addWidget(steps);
@@ -115,7 +115,7 @@ void DashboardPage::refreshDevice() {
     if (!d.iosVersion.isEmpty()) parts << "iOS " + d.iosVersion;
     if (d.batteryPercent >= 0) parts << tr("Pin %1%%2").arg(d.batteryPercent).arg(d.charging ? tr(" (đang sạc)") : "");
     parts << pairStateText(d.pair);
-    if (!d.iosVersion.isEmpty() && !d.meetsMinimumIos()) parts << tr("⚠ PCM-iOS hỗ trợ iOS 18 trở lên");
+    if (!d.iosVersion.isEmpty() && !d.meetsMinimumIos()) parts << tr("⚠ easyMirror hỗ trợ iOS 18 trở lên");
     devDetail_->setText(parts.join("  •  "));
 }
 

@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 PCM-iOS contributors
+Copyright (c) 2026 easyMirror contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,7 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-This license covers the PCM-iOS source code only. Third-party components keep
+This license covers the easyMirror source code only. Third-party components keep
 their own licenses (see THIRD_PARTY_NOTICES.md). iPhone, iOS, AssistiveTouch,
-ReplayKit and Apple are trademarks of Apple Inc. PCM-iOS is not affiliated with
+ReplayKit and Apple are trademarks of Apple Inc. easyMirror is not affiliated with
 or endorsed by Apple Inc. or Samsung.

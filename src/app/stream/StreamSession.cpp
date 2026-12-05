@@ -115,12 +115,12 @@ void StreamSession::run(TransportFactory factory) {
         if (!transport || !transport->open(&err)) {
             // "refused" means the cable, driver and pairing all work and the
             // iPhone answered, but nothing listens on the port: the broadcast
-            // has not been started (or PCM Companion is not installed).
+            // has not been started (or easyMirror is not installed).
             const bool refused = err.find("refused") != std::string::npos;
             setState(State::WaitingForBroadcast,
-                     refused ? tr("iPhone đã kết nối qua cáp nhưng chưa phát hình. Trên iPhone: mở PCM Companion → "
-                                  "chạm nút tròn → PCM Broadcast → Bắt đầu phát")
-                             : tr("Đang chờ PCM Broadcast trên iPhone (%1)").arg(QString::fromStdString(err)));
+                     refused ? tr("iPhone đã kết nối qua cáp nhưng chưa phát hình. Trên iPhone: mở easyMirror → "
+                                  "chạm nút tròn → easyMirror → Bắt đầu phát")
+                             : tr("Đang chờ easyMirror trên iPhone (%1)").arg(QString::fromStdString(err)));
             sleepInterruptible(1000);
             continue;
         }

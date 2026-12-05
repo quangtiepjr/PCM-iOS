@@ -86,7 +86,7 @@ void init(const std::string& logDir, bool verbose) {
     sinks.push_back(std::make_shared<spdlog::sinks::msvc_sink_mt>());
 #endif
     if (!logDir.empty()) {
-        g_filePath = logDir + "/pcm-ios.log";
+        g_filePath = logDir + "/easymirror.log";
         try {
             // 5 MB x 5 files keeps a long streaming session debuggable without filling the disk.
             sinks.push_back(std::make_shared<spdlog::sinks::rotating_file_sink_mt>(
@@ -104,7 +104,7 @@ void init(const std::string& logDir, bool verbose) {
     spdlog::set_default_logger(g_logger);
 #else
     if (!logDir.empty() && !g_file) {
-        g_filePath = logDir + "/pcm-ios.log";
+        g_filePath = logDir + "/easymirror.log";
         g_file = std::fopen(g_filePath.c_str(), "a");
         if (!g_file) g_filePath.clear();
     }

@@ -5,7 +5,7 @@
 //   service restarts.
 // * Information: lockdownd values from a paired session.
 // * Pairing: lockdownd_pair with the "Trust This Computer?" dialog; pair
-//   records are stored by Apple Mobile Device Service, never by PCM-iOS.
+//   records are stored by Apple Mobile Device Service, never by easyMirror.
 #pragma once
 
 #include <QHash>

@@ -1,4 +1,4 @@
-// Persistent settings (INI file in %APPDATA%\PCM-iOS). Contains no device
+// Persistent settings (INI file in %APPDATA%\easyMirror). Contains no device
 // secrets: pair records live in Apple's own store (docs/SECURITY.md).
 #pragma once
 
@@ -22,7 +22,7 @@ struct AppSettings {
     QString debugTcpEndpoint;      // "127.0.0.1:41720" -> use tools/fake_device.py instead of usbmux
 
     // UI
-    QString theme = "system";      // "system" | "light" | "dark"
+    QString theme = "system";      // "system" | "light" | "dark" | "glass" | "glass-dark" (Liquid Glass)
     bool minimizeToTray = false;
     bool notifications = true;
     bool verboseLog = false;
@@ -38,7 +38,8 @@ struct AppSettings {
     bool ctrlAsCommand = true;
     int rightClick = 0;             // InputRouter::RightClick
     bool hoverFollow = true;   // iPhone pointer follows the PC mouse (motion is coalesced)
-    double lookSensitivity = 1.0;
+    double lookSensitivity = 1.0;   // global camera gain, X
+    double lookSensitivityY = 1.0;  // global camera gain, Y
     int wdaPort = 8100;
     QString activeProfile;
     bool mappingEnabled = false;
@@ -47,8 +48,9 @@ struct AppSettings {
 
     static AppSettings load();
     void save() const;
-    static QString dataDir();     // %APPDATA%\PCM-iOS
-    static QString logDir();      // %LOCALAPPDATA%\PCM-iOS\logs
+    static QString dataDir();     // %APPDATA%\easyMirror
+    static void migrateFromOldName();  // copies %APPDATA%\PCM-iOS once (app renamed in 0.11)
+    static QString logDir();      // %LOCALAPPDATA%\easyMirror\logs
 };
 
 }  // namespace pcm

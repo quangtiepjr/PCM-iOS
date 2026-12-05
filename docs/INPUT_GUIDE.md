@@ -35,15 +35,15 @@ pio run -d firmware/hid-bridge -e xiao_esp32s3 -t upload
 
 Ghép nối trên iPhone:
 
-1. **Cài đặt → Bluetooth** → chọn **PCM-iOS HID** → Ghép nối.
+1. **Cài đặt → Bluetooth** → chọn **easyMirror HID** → Ghép nối.
 2. **Cài đặt → Trợ năng → Cảm ứng → AssistiveTouch** → Bật. Trong **Thiết bị trỏ**: đặt **Tốc độ theo dõi** cố định
    (khuyến nghị mức giữa), tắt **Hoạt ảnh con trỏ** nếu có.
-3. PCM-iOS → **Bàn phím & chuột** → chọn **Bridge BLE HID**, cổng COM (board Espressif có dấu ★) → **Áp dụng**.
+3. easyMirror → **Bàn phím & chuột** → chọn **Bridge BLE HID**, cổng COM (board Espressif có dấu ★). Thay đổi được áp dụng và lưu ngay, không cần bấm nút.
    Trạng thái phải là "● Bridge COMx — iPhone đã kết nối Bluetooth".
 
 ### 2.2 Bluetooth của máy tính (thử nghiệm)
 
-PCM-iOS tạo dịch vụ HID-over-GATT bằng API Windows (C++/WinRT). Yêu cầu adapter và driver hỗ trợ vai trò LE
+easyMirror tạo dịch vụ HID-over-GATT bằng API Windows (C++/WinRT). Yêu cầu adapter và driver hỗ trợ vai trò LE
 peripheral. Chọn phương thức này → trên iPhone vào Cài đặt → Bluetooth và ghép nối với tên máy tính; Windows có thể
 hỏi xác nhận mã. Nếu báo "Adapter Bluetooth không hỗ trợ vai trò LE peripheral" hoặc "Windows từ chối tạo dịch vụ
 HID", dùng bridge ESP32-S3.
@@ -55,12 +55,12 @@ HID", dùng bridge ESP32-S3.
 3. Khởi chạy WDA. Từ iOS 17, dịch vụ dành cho nhà phát triển cần tunnel; trên Windows có thể dùng `go-ios`
    (cần `wintun.dll`, chạy `ios tunnel start` với quyền quản trị, rồi `ios runwda …`) hoặc `pymobiledevice3`.
    Tham khảo tài liệu của công cụ bạn chọn — các lệnh này thay đổi theo phiên bản.
-4. PCM-iOS → chọn **WebDriverAgent**, cổng 8100 → Áp dụng. PCM-iOS tự kết nối tới cổng 8100 của iPhone qua chính cáp USB
+4. easyMirror → chọn **WebDriverAgent**, cổng 8100 (áp dụng ngay). easyMirror tự kết nối tới cổng 8100 của iPhone qua chính cáp USB
    (không cần tunnel cho bước này) và tắt `waitForIdleTimeout` để giảm trễ.
 
 ## 3. Con trỏ AssistiveTouch và hiệu chỉnh
 
-iOS chỉ nhận chuyển động **tương đối** từ chuột Bluetooth. PCM-iOS biết vị trí con trỏ nhờ:
+iOS chỉ nhận chuyển động **tương đối** từ chuột Bluetooth. easyMirror biết vị trí con trỏ nhờ:
 
 1. **Đưa về góc**: đẩy con trỏ vượt quá góc trên-trái; iOS giữ con trỏ ở (0,0).
 2. **Tính đường đi**: từ vị trí ước lượng tới điểm bạn click, chia thành bước nhỏ đều nhau (mặc định ≤ 24 đơn vị) để
@@ -68,13 +68,13 @@ iOS chỉ nhận chuyển động **tương đối** từ chuột Bluetooth. PCM
 3. **Hệ số** "đơn vị HID / point" (mặc định 1,0) cho biết cần bao nhiêu đơn vị chuột để đi một point trên iPhone.
 
 Hiệu chỉnh tự động: trang **Bàn phím & chuột** → **Hiệu chỉnh tự động…** → con trỏ về góc rồi đi một đoạn đã biết →
-bạn click vào đúng chỗ con trỏ AssistiveTouch trên hình phản chiếu → PCM-iOS tính hệ số và lưu.
+bạn click vào đúng chỗ con trỏ AssistiveTouch trên hình phản chiếu → easyMirror tính hệ số và lưu.
 
 Nếu click bị lệch dần: đặt "Về góc sau mỗi N lần chạm" = 10–20. Đổi Tốc độ theo dõi trên iPhone thì phải hiệu chỉnh lại.
 
 ### Khi con trỏ chậm, trễ hoặc click lệch
 
-Bluetooth chỉ chở được vài chục báo cáo chuột mỗi giây, ít hơn nhiều so với chuột của PC. PCM-iOS gộp chuyển động
+Bluetooth chỉ chở được vài chục báo cáo chuột mỗi giây, ít hơn nhiều so với chuột của PC. easyMirror gộp chuyển động
 khi đường truyền bận (chỉ gửi vị trí mới nhất), nên con trỏ trên iPhone không bị trễ dồn lại. Để dễ điều khiển:
 
 1. Bật **Con trỏ iPhone đi theo chuột khi rê** (trang Bàn phím & chuột). Con trỏ luôn nằm sẵn dưới chuột nên click
@@ -85,7 +85,7 @@ khi đường truyền bận (chỉ gửi vị trí mới nhất), nên con tr�
 4. Chỉ cuộn chuột khi con trỏ nằm trên hình iPhone. Ở Màn hình chính, cuộn chuột lật trang ứng dụng (hành vi của iOS).
 5. Tắt **Key Mapping** khi không chơi game: phím đã gán (PageUp/PageDown, Backspace…) sẽ thành thao tác vuốt.
 
-Log (`%LOCALAPPDATA%\PCM-iOS\logs\pcm-ios.log`) ghi tốc độ thật của đường Bluetooth, dòng `HID link: … reports/s`.
+Log (`%LOCALAPPDATA%\easyMirror\logs\easymirror.log`) ghi tốc độ thật của đường Bluetooth, dòng `HID link: … reports/s`.
 
 ## 4. Thao tác mặc định (không bật Key Mapping)
 
@@ -100,7 +100,7 @@ Log (`%LOCALAPPDATA%\PCM-iOS\logs\pcm-ios.log`) ghi tốc độ thật của đ�
 | Bàn phím | Bàn phím phần cứng của iPhone; Ctrl được đổi thành ⌘ (tắt được) |
 | Ctrl+C / Ctrl+V / Ctrl+A / Ctrl+Z | ⌘C / ⌘V / ⌘A / ⌘Z |
 
-Phím tắt của PCM-iOS (không gửi sang iPhone): F11 hoặc Ctrl+Alt+F toàn màn hình • Ctrl+Alt+H Home • Ctrl+Alt+M khóa
+Phím tắt của easyMirror (không gửi sang iPhone): F11 hoặc Ctrl+Alt+F toàn màn hình • Ctrl+Alt+H Home • Ctrl+Alt+M khóa
 chuột • Ctrl+Alt+K bật/tắt Key Mapping • Ctrl+Alt+G Gaming Mode • Ctrl+Alt+S chụp màn hình • Ctrl+Alt+T gửi văn bản •
 Ctrl+Alt thoát khóa chuột.
 
@@ -108,15 +108,15 @@ Ctrl+Alt thoát khóa chuột.
 
 * **Cách 1 (khuyến nghị):** trên iPhone vào Cài đặt → Cài đặt chung → Bàn phím → **Bàn phím phần cứng**, thêm kiểu gõ
   Tiếng Việt (Telex/VNI). Tắt bộ gõ tiếng Việt trên Windows khi điều khiển iPhone để phím gốc được gửi đi.
-* **Cách 2:** nút **Gửi văn bản** (Ctrl+Alt+T): PCM-iOS đặt văn bản vào bộ nhớ tạm của iPhone qua PCM Companion rồi gửi ⌘V.
+* **Cách 2:** nút **Gửi văn bản** (Ctrl+Alt+T): easyMirror đặt văn bản vào bộ nhớ tạm của iPhone qua easyMirror rồi gửi ⌘V.
   Hỗ trợ mọi ký tự Unicode. Với WebDriverAgent, văn bản được gõ trực tiếp.
 
 Lưu ý: iOS có thể bỏ phím Shift khi một phụ kiện vừa là chuột vừa là bàn phím. Khi cần gõ nhiều chữ hoa, chuyển bridge
-sang chế độ "Chỉ bàn phím" (board tự khởi động lại và xuất hiện thành "PCM-iOS Keyboard"), hoặc dùng Gửi văn bản.
+sang chế độ "Chỉ bàn phím" (board tự khởi động lại và xuất hiện thành "easyMirror Keyboard"), hoặc dùng Gửi văn bản.
 
 ## 5. Key Mapping cho game (kiểu BlueStacks)
 
-PCM-iOS có sẵn profile phím cho nhiều game, đặt phím theo thói quen của trình giả lập Android:
+easyMirror có sẵn profile phím cho nhiều game, đặt phím theo thói quen của trình giả lập Android:
 
 | Game | Phím chính |
 | --- | --- |
@@ -138,16 +138,54 @@ PCM-iOS có sẵn profile phím cho nhiều game, đặt phím theo thói quen c
 Vị trí nút trong profile là **ước lượng theo giao diện gốc** của từng game trên iPhone tỉ lệ 19.5:9. Mỗi người có thể
 đã chỉnh giao diện trong game, nên lần đầu hãy căn lại:
 
-1. Mở game trên iPhone, PCM-iOS đang phát.
+1. Mở game trên iPhone, easyMirror đang phát.
 2. Trang **Key Mapping** → chọn profile của game → **Lấy khung hình**.
 3. Kéo từng nút cho trùng nút thật trên ảnh. Joystick: kéo tâm; chỉnh **Bán kính** cho bằng vòng joystick của game.
    Kỹ năng MOBA: **Chọn vị trí nhân vật** (thường giữa màn hình).
-4. **Lưu profile** → **Kích hoạt**.
+4. **Kích hoạt**. Mọi chỉnh sửa được lưu tự động (không còn nút Lưu).
 5. Khi chơi: thanh công cụ bật **Key Mapping** (Ctrl+Alt+K) và **Hiện phím** (Ctrl+Alt+O) để thấy chữ phím đè lên game.
    Game bắn súng: nhấn **F1** để vào/ra chế độ bắn (khóa chuột + ngắm), như BlueStacks. Ctrl+Alt luôn thoát khóa chuột.
+   Khi chuột đang tự do, **giữ chuột phải và rê** để xoay camera; thả ra là con trỏ dùng tiếp cho menu.
 
 **Khôi phục mẫu** chép lại các profile gốc nếu bạn sửa hỏng. **Mới / Nhân bản / Nhập / Xuất** để tạo profile cho game
-khác và chia sẻ cho bạn bè (tệp `.json`).
+khác và chia sẻ cho bạn bè (tệp `.json`). Trang **Phím tắt** liệt kê mọi phím tắt của easyMirror và phím của profile
+đang dùng.
+
+### Nhập cấu hình phím từ giả lập (BlueStacks, LDPlayer, QtScrcpy)
+
+Đã có sẵn bộ phím quen tay trên giả lập? Bấm **Nhập…** ở trang Key Mapping (hoặc kéo thả tệp vào trang) rồi chơi luôn:
+
+| Giả lập | Tệp | Lấy ở đâu |
+| --- | --- | --- |
+| BlueStacks 5 | `.cfg` | Trình điều khiển game → Xuất (Export), hoặc thường ở `C:\ProgramData\BlueStacks_nxt\Engine\UserData\InputMapper\UserFiles` |
+| LDPlayer 9 | `.kmp` | Bàn phím ảo → Xuất, hoặc thường ở thư mục `vms\customizeConfigs` trong thư mục cài LDPlayer |
+| QtScrcpy | `.json` | Thư mục `keymap` của QtScrcpy |
+
+easyMirror tự nhận định dạng, hỏi chọn bộ phím nếu tệp BlueStacks có nhiều control scheme, tạo profile, **kích hoạt và
+bật Key Mapping ngay**. Vị trí nút được đổi từ màn 16:9 của giả lập sang màn iPhone (19.5:9): nút gần mép trái/phải giữ
+nguyên khoảng cách tới mép, như giao diện game thật; nếu còn lệch, **Lấy khung hình** rồi kéo cho khớp.
+
+| Trên giả lập | Thành trên easyMirror |
+| --- | --- |
+| Tap, Repeated tap | Chạm, Chạm lặp |
+| D-pad / joystick (WASD) | D-pad / Joystick |
+| Aim, pan & shoot (F1, độ nhạy, tỉ lệ Y) | Ngắm & xoay camera với độ nhạy X/Y + nút bắn chuột trái ở chế độ bắn + Alt nhìn tự do + giữ chuột phải để xoay |
+| MOBA skill / MOBA D-pad | Kỹ năng MOBA / Di chuyển theo chuột |
+| Swipe, Free look, Zoom, Script (tap/wait) | Vuốt, Nhìn tự do, Zoom, Macro |
+| LDPlayer: phím, joystick, kỹ năng chuột, vuốt, khóa chuột, macro ghi sẵn | Chạm/Chạm lặp, Joystick, Kỹ năng MOBA, Vuốt, phím chế độ bắn, Macro |
+
+Thứ không chuyển được (nút tay cầm, tổ hợp như `Alt + E`, script phức tạp, chế độ "State") được liệt kê sau khi nhập.
+
+### Chế độ bắn, chuột tự do và độ nhạy X/Y
+
+Mỗi điều khiển có ô **Hoạt động khi**: *Luôn hoạt động*, *Chỉ ở chế độ bắn* (chuột bị khóa) hoặc *Chỉ ở chế độ con trỏ* (chuột tự do). Nhờ vậy
+một nút chuột làm hai việc như BlueStacks: chuột trái = bắn khi khóa chuột, = bấm menu khi chuột tự do; chuột phải =
+scope khi khóa chuột, = giữ để xoay camera khi chuột tự do. Nút có đánh dấu **Nhấn phím này thì thoát chế độ bắn** (Tab ba lô, M bản đồ, Esc) tự
+mở khóa chuột để bạn dùng con trỏ.
+
+Camera có **độ nhạy X (ngang)** và **độ nhạy Y (dọc)** riêng, và tùy chọn **Đảo trục Y**. Game bắn súng thường hợp với Y
+thấp hơn X (vd. X 1.0, Y 0.7) để ghìm tâm dễ hơn khi bắn. Trang **Bàn phím & chuột** có thêm độ nhạy chung X/Y nhân với
+độ nhạy của từng profile.
 
 ### Các kiểu điều khiển
 
@@ -166,7 +204,7 @@ khác và chia sẻ cho bạn bè (tệp `.json`).
 
 ### Một ngón tay khi dùng Bluetooth
 
-Bluetooth HID (bridge ESP32 hoặc Bluetooth của laptop) chỉ có **một** con trỏ, tức một ngón. PCM-iOS chia ngón như sau:
+Bluetooth HID (bridge ESP32 hoặc Bluetooth của laptop) chỉ có **một** con trỏ, tức một ngón. easyMirror chia ngón như sau:
 
 * Nút hành động (bắn, nhảy, kỹ năng, macro, nhìn tự do) **mượn ngón** của joystick/camera đang giữ: joystick nhấc lên,
   nút được bấm, rồi joystick tự giữ lại nếu bạn vẫn đang nhấn W/A/S/D.
@@ -175,11 +213,11 @@ Bluetooth HID (bridge ESP32 hoặc Bluetooth của laptop) chỉ có **một** c
 
 WebDriverAgent có nhiều ngón nhưng thực hiện cử chỉ sau khi thả phím, không hợp game hành động. Game cần đi + ngắm cùng
 lúc (PUBG, Free Fire, CoD) chơi được ở mức "từng thao tác", không mượt như trình giả lập Android, vì giới hạn này đến
-từ iOS chứ không phải PCM-iOS.
+từ iOS chứ không phải easyMirror.
 
 ### Định dạng tệp profile
 
-`%APPDATA%\PCM-iOS\keymaps\<tên>.json` (profile gốc nằm ở `profiles\` cạnh `PCM-iOS.exe`; tạo lại bằng
+`%APPDATA%\easyMirror\keymaps\<tên>.json` (profile gốc nằm ở `profiles\` cạnh `easyMirror.exe`; tạo lại bằng
 `tools/gen_profiles.py`):
 
 ```json

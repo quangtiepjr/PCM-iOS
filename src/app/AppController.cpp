@@ -77,7 +77,7 @@ AppController::AppController(QObject* parent)
                         case StreamSession::State::Idle: text = tr("Chưa phát"); break;
                         case StreamSession::State::Connecting: text = tr("Đang kết nối…"); break;
                         case StreamSession::State::WaitingForBroadcast:
-                            text = tr("Mở PCM Companion và bấm Bắt đầu phát");
+                            text = tr("Mở easyMirror và bấm Bắt đầu phát");
                             break;
                         case StreamSession::State::Handshaking: text = tr("Đang bắt tay…"); break;
                         case StreamSession::State::Streaming: text = tr("Đang phát"); break;
@@ -166,6 +166,8 @@ void AppController::attachVideo(VideoWidget* video) {
     connect(video, &VideoWidget::mouseLockChanged, input_, &InputRouter::setMouseLocked);
     connect(input_, &InputRouter::mouseLockToggleRequested, this,
             [this] { if (video_) setMouseLock(!video_->mouseLocked()); });
+    connect(input_, &InputRouter::mouseLockOffRequested, this, [this] { setMouseLock(false); });
+    connect(input_, &InputRouter::lookCaptureRequested, video, &VideoWidget::setLookCapture);
 
     applySettings();
 }
@@ -208,10 +210,20 @@ proto::StreamConfig AppController::streamConfig() const {
 void AppController::applySettings() {
     settings_.save();
     log::setLevel(settings_.verboseLog ? log::Level::Debug : log::Level::Info);
+    // Settings apply live (no Apply button), so only re-send the stream config
+    // when it changed: every config message makes the iPhone restart its encoder.
     const auto cfg = streamConfig();
-    perf_->setBaseConfig(cfg);
+    const bool cfgChanged = !streamConfigSent_ || cfg.codec != lastStreamConfig_.codec ||
+                            cfg.flags != lastStreamConfig_.flags || cfg.fps != lastStreamConfig_.fps ||
+                            cfg.bitrate != lastStreamConfig_.bitrate || cfg.maxLongSide != lastStreamConfig_.maxLongSide ||
+                            cfg.keyframeIntervalMs != lastStreamConfig_.keyframeIntervalMs;
+    if (cfgChanged) {
+        perf_->setBaseConfig(cfg);
+        session_->setConfig(cfg);
+        lastStreamConfig_ = cfg;
+        streamConfigSent_ = true;
+    }
     perf_->setAutoQuality(settings_.autoQuality);
-    session_->setConfig(cfg);
     // Gaming Mode: one-frame queue, tearing allowed, 1 ms timer resolution.
     queue_->setMaxDepth(settings_.gamingMode ? 2 : 4);
     if (video_ && video_->renderer()) {
@@ -222,7 +234,7 @@ void AppController::applySettings() {
     input_->setCtrlAsCommand(settings_.ctrlAsCommand);
     input_->setRightClick(static_cast<InputRouter::RightClick>(settings_.rightClick));
     input_->setHoverFollow(settings_.hoverFollow);
-    input_->setLookSensitivity(settings_.lookSensitivity);
+    input_->setLookSensitivity(settings_.lookSensitivity, settings_.lookSensitivityY);
 
     // Recreate the backend only when its identity changed.
     const bool needNew = !backend_ || backend_->id() != settings_.backend ||
@@ -300,7 +312,7 @@ void AppController::onDeviceReady(const QString& udid) {
 
 void AppController::onDeviceRemoved(const QString& udid) {
     if (udid == mirrorUdid_) {
-        emit notify(tr("iPhone đã rút cáp"), tr("PCM-iOS sẽ tự kết nối lại khi cắm lại."));
+        emit notify(tr("iPhone đã rút cáp"), tr("easyMirror sẽ tự kết nối lại khi cắm lại."));
         if (input_) input_->onFocusLost();
     }
 }
@@ -409,7 +421,7 @@ void AppController::screenshot() {
         QImage copy = img.copy();  // detach from the vector before leaving the render thread
         QMetaObject::invokeMethod(qApp, [self, copy] {
             if (!self) return;
-            const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/PCM-iOS";
+            const QString dir = QStandardPaths::writableLocation(QStandardPaths::PicturesLocation) + "/easyMirror";
             QDir().mkpath(dir);
             const QString path =
                 dir + "/iphone-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".png";
@@ -454,7 +466,7 @@ void AppController::runLatencyTest() {
     if (!video_ || !video_->renderer() || !backend_ || backend_->state() != control::BackendState::Ready ||
         session_->state() != StreamSession::State::Streaming) {
         emit latencyTestFinished(tr("Cần đang phát màn hình và backend điều khiển sẵn sàng. "
-                                    "Mở màn hình \"Đo độ trễ\" trong PCM Companion trước khi chạy."));
+                                    "Mở màn hình \"Đo độ trễ\" trong easyMirror trước khi chạy."));
         return;
     }
     lt_.running = true;
@@ -506,7 +518,7 @@ void AppController::latencyStep() {
     lt_.running = false;
     r->setProbe(false, 0.5f, 0.5f);
     if (lt_.samples.isEmpty()) {
-        emit latencyTestFinished(tr("Không đo được: màn hình thử không đổi màu. Kiểm tra PCM Companion đang ở màn "
+        emit latencyTestFinished(tr("Không đo được: màn hình thử không đổi màu. Kiểm tra easyMirror đang ở màn "
                                     "\"Đo độ trễ\" và con trỏ/backend hoạt động."));
         return;
     }

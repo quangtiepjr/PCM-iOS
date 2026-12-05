@@ -2,7 +2,7 @@
 
 ## 1. Ngân sách độ trễ (mục tiêu thiết kế, phải đo trên máy thật)
 
-| Chặng | Ước lượng | Cơ chế giảm trễ trong PCM-iOS |
+| Chặng | Ước lượng | Cơ chế giảm trễ trong easyMirror |
 | --- | --- | --- |
 | Chụp (ReplayKit giao khung) | 0–17 ms | Không thể điều khiển; chỉ xử lý khi có PC kết nối |
 | Mã hóa VideoToolbox | 3–10 ms | Real-time, không B-frame, `MaxFrameDelayCount = 0`, low-latency rate control (H.264), ưu tiên tốc độ |
@@ -37,9 +37,9 @@ giây ước lượng độ lệch đồng hồ kiểu NTP (chọn mẫu RTT nh�
 
 ### 3.2 Chạm → hình (đầu-cuối thực tế)
 
-1. iPhone: PCM Companion → **Mở màn hình đo độ trễ** (đen; chuyển trắng ngay khi bị chạm).
+1. iPhone: easyMirror → **Mở màn hình đo độ trễ** (đen; chuyển trắng ngay khi bị chạm).
 2. PC: backend điều khiển sẵn sàng, đang phát → **Hiệu suất → Bắt đầu đo**.
-3. PCM-iOS chạm vào giữa màn hình qua backend và theo dõi độ sáng khối 8×8 điểm ảnh tại đúng vị trí trên các khung giải
+3. easyMirror chạm vào giữa màn hình qua backend và theo dõi độ sáng khối 8×8 điểm ảnh tại đúng vị trí trên các khung giải
    mã. Kết quả: trung vị, nhỏ nhất, lớn nhất của 10 mẫu (bỏ mẫu khởi động), cùng phần ước tính do điều khiển + iOS.
 
 Con số này gồm: đường điều khiển (PC → bridge → BLE → iOS), thời gian iOS vẽ lại, chụp, mã hóa, USB, giải mã. Không gồm

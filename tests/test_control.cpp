@@ -489,8 +489,129 @@ TEST(mapping_free_look_follows_pointer_within_radius) {
     CHECK_EQ(e.activeTouches(), 0);
 }
 
+TEST(mapping_modes_split_mouse_buttons_like_shooting_mode) {
+    mapping::Profile p;
+    mapping::Mapping fire, look, aim;
+    fire.type = mapping::MappingType::Tap;
+    fire.key = hid::kMouseLeft;
+    fire.point = {0.86f, 0.6f};
+    fire.mode = mapping::MappingMode::ShootingOnly;
+    aim.type = mapping::MappingType::MouseLook;  // F1 shooting mode camera
+    aim.point = {0.6f, 0.4f};
+    aim.radius = 0.2f;
+    look.type = mapping::MappingType::MouseLook;  // hold right mouse to turn
+    look.key = hid::kMouseRight;
+    look.hold = true;
+    look.mode = mapping::MappingMode::CursorOnly;
+    look.point = {0.6f, 0.4f};
+    look.radius = 0.2f;
+    look.sensitivity = 2.0f;
+    look.sensitivityY = 0.5f;
+    p.mappings = {fire, aim, look};
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setAspect(1.0f);
+    e.setMaxTouches(2);
+    e.setProfile(p);
+
+    // Cursor mode: left click is not a mapped fire button, it goes to the screen.
+    CHECK(!e.onKey(hid::kMouseLeft, true, 0));
+    CHECK(!e.onKey(hid::kMouseLeft, false, 1));
+    CHECK(r.cmds.empty());
+    // Hold right mouse and move: the camera turns with X/Y gains.
+    CHECK(e.onKey(hid::kMouseRight, true, 2));
+    CHECK(e.holdLookActive());
+    CHECK(e.onMouseRelative(10, 10, 3));
+    CHECK(r.cmds[0].phase == TouchPhase::Down);
+    CHECK_NEAR(r.cmds.back().p.x - 0.6, 10 * 0.0012 * 2.0, 1e-5);
+    CHECK_NEAR(r.cmds.back().p.y - 0.4, 10 * 0.0012 * 0.5, 1e-5);
+    CHECK(e.onKey(hid::kMouseRight, false, 4));
+    CHECK(!e.holdLookActive());
+    CHECK(r.cmds.back().phase == TouchPhase::Up);
+    CHECK_EQ(e.activeTouches(), 0);
+    CHECK(!e.onMouseRelative(5, 5, 5));  // not turning any more
+
+    // Shooting mode: left click fires, the mouse aims without holding anything.
+    e.setMouseLocked(true);
+    const size_t n = r.cmds.size();
+    CHECK(e.onKey(hid::kMouseLeft, true, 6));
+    CHECK_NEAR(r.cmds[n].p.x, 0.86, 1e-6);
+    CHECK(e.onKey(hid::kMouseLeft, false, 7));
+    CHECK(e.onMouseRelative(5, 0, 8));
+    CHECK(!e.onKey(hid::kMouseRight, true, 9));  // right-hold look is cursor-mode only
+    e.onKey(hid::kMouseRight, false, 10);
+}
+
+TEST(mapping_release_follows_the_press_owner) {
+    mapping::Profile p;
+    mapping::Mapping fire;
+    fire.type = mapping::MappingType::Tap;
+    fire.key = hid::kMouseLeft;
+    fire.point = {0.86f, 0.6f};
+    fire.mode = mapping::MappingMode::ShootingOnly;
+    p.mappings = {fire};
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.setMouseLocked(true);
+    CHECK(e.onKey(hid::kMouseLeft, true, 0));
+    e.setMouseLocked(false);  // left shooting mode while still holding fire
+    CHECK(e.onKey(hid::kMouseLeft, false, 1));
+    CHECK(r.cmds.back().phase == TouchPhase::Up);
+    CHECK_EQ(e.activeTouches(), 0);
+}
+
+TEST(mapping_exit_shooting_key_requests_unlock) {
+    mapping::Profile p;
+    mapping::Mapping bag;
+    bag.type = mapping::MappingType::Tap;
+    bag.key = hid::fromName("Tab");
+    bag.point = {0.3f, 0.9f};
+    bag.exitShooting = true;
+    p.mappings = {bag};
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.onKey(bag.key, true, 0);
+    e.onKey(bag.key, false, 1);
+    CHECK(!e.takeUnlockRequest());  // not in shooting mode
+    e.setMouseLocked(true);
+    e.onKey(bag.key, true, 2);
+    CHECK(e.takeUnlockRequest());
+    CHECK(!e.takeUnlockRequest());
+    e.onKey(bag.key, false, 3);
+}
+
+TEST(mapping_invert_y) {
+    mapping::Profile p;
+    mapping::Mapping aim;
+    aim.type = mapping::MappingType::MouseLook;
+    aim.point = {0.5f, 0.5f};
+    aim.radius = 0.3f;
+    aim.invertY = true;
+    p.mappings = {aim};
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setAspect(1.0f);
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.setMouseLocked(true);
+    e.onMouseRelative(0, 10, 0);
+    CHECK(r.cmds.back().p.y < 0.5f);  // mouse down -> finger up
+}
+
 TEST(mapping_type_names_roundtrip) {
     using mapping::MappingType;
+    CHECK(mapping::mappingModeFromString(mapping::toString(mapping::MappingMode::ShootingOnly)) ==
+          mapping::MappingMode::ShootingOnly);
+    CHECK(mapping::mappingModeFromString("cursor") == mapping::MappingMode::CursorOnly);
+    CHECK(mapping::mappingModeFromString("") == mapping::MappingMode::Always);
     for (MappingType t : {MappingType::Tap, MappingType::RepeatTap, MappingType::Swipe, MappingType::Joystick,
                           MappingType::MouseLook, MappingType::FreeLook, MappingType::SkillCast,
                           MappingType::MoveToCursor, MappingType::Zoom, MappingType::Macro})

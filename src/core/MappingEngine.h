@@ -42,6 +42,16 @@ public:
     void tick(int64_t nowUs);
     void releaseAll();
 
+    // A hold-to-turn camera (e.g. right mouse held) is active: the caller should
+    // capture the mouse so turning is not stopped by the screen edge.
+    bool holdLookActive() const;
+    // A key that leaves shooting mode (bag, map) was pressed; cleared by reading.
+    bool takeUnlockRequest() {
+        const bool r = unlockRequested_;
+        unlockRequested_ = false;
+        return r;
+    }
+
     int activeTouches() const { return static_cast<int>(slotOwner_.size()); }
     bool hasPendingWork() const { return !scheduled_.empty() || !repeating_.empty(); }
     std::vector<std::string> takeWarnings();
@@ -69,6 +79,9 @@ private:
     void aimHeld(int idx);
     NormPoint aimedPoint(const Mapping& m) const;
     void moveFreeLook(float dxH, float dyH);
+    void moveLook(int idx, float dxH, float dyH);
+    int activeLook() const;
+    bool modeAllows(const Mapping& m) const;
     void startPinch(int idx, bool spread, int64_t nowUs);
     void startMacro(int idx, int64_t nowUs);
     NormPoint offsetPoint(NormPoint c, float dxH, float dyH) const;
@@ -82,6 +95,7 @@ private:
     bool enabled_ = true;
 
     std::set<InputCode> pressed_;
+    std::map<InputCode, std::vector<int>> downOwners_;  // key -> mappings that took its press
     std::map<int, int> slotOwner_;           // owner (mapping index) -> slot
     std::vector<Scheduled> scheduled_;
     std::map<int, int64_t> repeating_;      // mapping index -> next tap time
@@ -90,6 +104,7 @@ private:
     std::set<int> held_;                    // FreeLook / SkillCast / MoveToCursor whose key is down
     int freeLook_ = -1;                     // FreeLook mapping being held
     int suspended_ = -1;                    // background mapping that lent its finger to an action
+    bool unlockRequested_ = false;
     NormPoint cursor_{0.5f, 0.5f};
     bool haveCursor_ = false;
     std::vector<std::string> warnings_;

@@ -36,7 +36,10 @@ public:
     void setCtrlAsCommand(bool on) { ctrlAsCmd_ = on; }
     void setRightClick(RightClick r) { rightClick_ = r; }
     void setHoverFollow(bool on) { hoverFollow_ = on; }
-    void setLookSensitivity(double s) { lookScale_ = s; }
+    void setLookSensitivity(double x, double y) {
+        lookScaleX_ = x;
+        lookScaleY_ = y;
+    }
     void setMouseLocked(bool on);
 
     void beginCalibrationPick() { calibrating_ = true; }
@@ -59,6 +62,8 @@ public slots:
 signals:
     void mappingWarning(const QString& message);
     void mouseLockToggleRequested();  // the profile's shooting-mode key (BlueStacks: F1)
+    void mouseLockOffRequested();     // a key that opens a menu left shooting mode
+    void lookCaptureRequested(bool on);  // hold-to-turn camera started / ended
     void calibrationPicked(pcm::control::NormPoint p);
     void textRouteInfo(const QString& message);
 
@@ -68,6 +73,7 @@ private:
     static hid::InputCode mouseCode(Qt::MouseButton b);
     void typeAsciiViaHid(const QString& text);
     void flushWarnings();  // shows each distinct warning at most every few seconds
+    void afterMappingEvent();  // capture/unlock requests + warnings + tick
 
     QPointer<ControlBackend> backend_;
     StreamSession* session_ = nullptr;
@@ -80,7 +86,8 @@ private:
     bool calibrating_ = false;
     bool mouseLocked_ = false;
     bool leftDown_ = false;
-    double lookScale_ = 1.0;
+    double lookScaleX_ = 1.0, lookScaleY_ = 1.0;
+    bool lookCapture_ = false;  // mouse captured for a hold-to-turn camera
     double lookRemX_ = 0, lookRemY_ = 0;
     RightClick rightClick_ = RightClick::LongPress;
     control::NormPoint longPressPoint_;

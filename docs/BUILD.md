@@ -14,7 +14,7 @@
 
 Thư viện do vcpkg cài theo `vcpkg.json`: libimobiledevice, libusbmuxd, libplist, libimobiledevice-glue, OpenSSL, spdlog.
 
-Để **chạy** PCM-iOS cần thêm: ứng dụng **Apple Devices** (Microsoft Store) hoặc **iTunes** để có Apple Mobile Device
+Để **chạy** easyMirror cần thêm: ứng dụng **Apple Devices** (Microsoft Store) hoặc **iTunes** để có Apple Mobile Device
 Support. Không cần để build.
 
 ## 2. Build một lệnh
@@ -28,9 +28,9 @@ powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -QtDir C:\Qt\6.8.1\ms
 Kết quả:
 
 ```
-build\release\src\app\PCM-iOS.exe
-build\release\PCM-iOS-<phiên bản>-win64.zip    ← gói portable (giải nén là chạy)
-build\release\PCM-iOS-<phiên bản>-win64.exe    ← bộ cài NSIS (nếu có makensis)
+build\release\src\app\easyMirror.exe
+build\release\easyMirror-<phiên bản>-win64.zip    ← gói portable (giải nén là chạy)
+build\release\easyMirror-<phiên bản>-win64.exe    ← bộ cài NSIS (nếu có makensis)
 ```
 
 ## 3. Build thủ công bằng CMake
@@ -47,14 +47,14 @@ cd build\release; cpack -G "ZIP;NSIS"
 ```
 
 Muốn FFmpeg do vcpkg build (lâu hơn, D3D11VA phụ thuộc cấu hình port):
-`cmake --preset windows-release -DVCPKG_MANIFEST_FEATURES=vcpkg-ffmpeg`. Nếu bản FFmpeg không có D3D11VA, PCM-iOS
+`cmake --preset windows-release -DVCPKG_MANIFEST_FEATURES=vcpkg-ffmpeg`. Nếu bản FFmpeg không có D3D11VA, easyMirror
 tự chuyển sang giải mã phần mềm và trang Hiệu suất hiển thị "FFmpeg software".
 
 ## 4. Build bằng Visual Studio
 
 * Cách 1: **File → Open → Folder…** chọn thư mục dự án. VS đọc `CMakePresets.json`, chọn preset `windows-release`.
   Đặt biến môi trường `VCPKG_ROOT`, `QTDIR`, `FFMPEG_ROOT` trước khi mở VS (hoặc trong `CMakeUserPresets.json`).
-* Cách 2: tạo solution: `cmake --preset vs2022` rồi mở `build\vs2022\PCM-iOS.sln`, đặt `PCM-iOS` làm Startup Project.
+* Cách 2: tạo solution: `cmake --preset vs2022` rồi mở `build\vs2022\easyMirror.sln`, đặt `easyMirror` làm Startup Project.
 
 Tùy chọn CMake:
 
@@ -76,34 +76,34 @@ python3 tools/fake_device.py t.h264 --once &
 ./build/core/pcm_probe 127.0.0.1 41720 3 dump.h264 && ffprobe dump.h264
 ```
 
-## 6. Chạy PCM-iOS với nguồn giả lập (không cần iPhone)
+## 6. Chạy easyMirror với nguồn giả lập (không cần iPhone)
 
 ```powershell
 python tools\fake_device.py t.h264 --width 1170 --height 2532
-build\release\src\app\PCM-iOS.exe --fake-device 127.0.0.1:41720
+build\release\src\app\easyMirror.exe --fake-device 127.0.0.1:41720
 ```
 
 ## 7. CI (GitHub Actions)
 
 | Workflow | Kết quả |
 | --- | --- |
-| `windows.yml` | Unit test (Linux, ASan/UBSan), kiểm tra giao thức end-to-end, `PCM-iOS.exe`, gói portable ZIP, bộ cài NSIS; gắn vào Release khi push tag `v*` |
-| `ios-companion.yml` | Build PCM Companion trên macOS, xuất `.ipa` chưa ký |
+| `windows.yml` | Unit test (Linux, ASan/UBSan), kiểm tra giao thức end-to-end, `easyMirror.exe`, gói portable ZIP, bộ cài NSIS; gắn vào Release khi push tag `v*` |
+| `ios-companion.yml` | Build easyMirror trên macOS, xuất `.ipa` chưa ký |
 | `firmware.yml` | Build firmware bridge ESP32-S3 (`firmware.bin`) |
 
 ## 8. Ứng dụng iOS và firmware
 
-* PCM Companion: [ios-companion/README.md](../ios-companion/README.md).
+* easyMirror: [ios-companion/README.md](../ios-companion/README.md).
 * Bridge BLE HID: [INPUT_GUIDE.md §2](INPUT_GUIDE.md#2-chuẩn-bị-phần-cứng-điều-khiển).
 
 ## 9. Bố cục gói cài đặt
 
 ```
-PCM-iOS\
-  bin\PCM-iOS.exe, Qt6*.dll, platforms\, styles\, avcodec-61.dll, avutil-59.dll,
+easyMirror\
+  bin\easyMirror.exe, Qt6*.dll, platforms\, styles\, avcodec-61.dll, avutil-59.dll,
       imobiledevice*.dll, plist*.dll, usbmuxd*.dll, libssl*.dll, libcrypto*.dll, profiles\
   docs\, README.md, LICENSE, THIRD_PARTY_NOTICES.md
 ```
 
-Dữ liệu người dùng: cài đặt và profile ở `%APPDATA%\PCM-iOS`, log ở `%LOCALAPPDATA%\PCM-iOS\logs`, crash dump ở
-`%LOCALAPPDATA%\PCM-iOS\crash`, ảnh chụp ở `Pictures\PCM-iOS`.
+Dữ liệu người dùng: cài đặt và profile ở `%APPDATA%\easyMirror`, log ở `%LOCALAPPDATA%\easyMirror\logs`, crash dump ở
+`%LOCALAPPDATA%\easyMirror\crash`, ảnh chụp ở `Pictures\easyMirror`.

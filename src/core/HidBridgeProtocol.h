@@ -1,4 +1,4 @@
-// Serial protocol between PCM-iOS and the BLE HID bridge firmware
+// Serial protocol between easyMirror and the BLE HID bridge firmware
 // (firmware/hid-bridge). The bridge enumerates on the PC as a USB CDC serial
 // port and presents itself to the iPhone as a Bluetooth LE HID accessory.
 //

@@ -1,4 +1,4 @@
-name: PCM-iOS (Windows)
+name: easyMirror (Windows)
 
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
           ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames /tmp/dump.h264
 
   windows:
-    name: PCM-iOS.exe + portable ZIP + installer
+    name: easyMirror.exe + portable ZIP + installer
     runs-on: windows-2022
     needs: core-and-protocol
     steps:
@@ -96,18 +96,18 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: PCM-iOS-windows-x64
+          name: easyMirror-windows-x64
           path: |
-            build/release/PCM-iOS-*-win64.zip
-            build/release/PCM-iOS-*-win64.exe
+            build/release/easyMirror-*-win64.zip
+            build/release/easyMirror-*-win64.exe
 
       - name: Verify portable package (DLLs + smoke test)
         shell: pwsh
         working-directory: build/release
         run: |
-          $zip = Get-ChildItem PCM-iOS-*-win64.zip | Select-Object -First 1
+          $zip = Get-ChildItem easyMirror-*-win64.zip | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath pkg -Force
-          $exe = Get-ChildItem pkg -Recurse -Filter PCM-iOS.exe | Select-Object -First 1
+          $exe = Get-ChildItem pkg -Recurse -Filter easyMirror.exe | Select-Object -First 1
           $dir = $exe.DirectoryName
           Write-Host "Package bin folder:"
           Get-ChildItem $dir -Filter *.dll | Sort-Object Name | ForEach-Object { "  " + $_.Name }
@@ -115,7 +115,7 @@ jobs:
           $required = 'avcodec-*.dll', 'avutil-*.dll', '*imobiledevice*.dll', '*plist*.dll',
                       'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll',
                       'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll',
-                      'PCM-iOS.pdb', 'profiles\PUBG Mobile.json', 'profiles\Minecraft.json'
+                      'easyMirror.pdb', 'profiles\PUBG Mobile.json', 'profiles\Minecraft.json'
           foreach ($p in $required) {
             if (-not (Get-ChildItem (Join-Path $dir $p) -ErrorAction SilentlyContinue)) { throw "Missing in package: $p" }
           }
@@ -129,7 +129,7 @@ jobs:
           $env:PATH = "$env:SystemRoot\System32;$env:SystemRoot;$env:SystemRoot\System32\Wbem"
           $proc = Start-Process $exe.FullName -ArgumentList '--smoke-test' -PassThru
           $ok = $proc.WaitForExit(90000)
-          $log = Join-Path $env:LOCALAPPDATA 'PCM-iOS\logs\pcm-ios.log'
+          $log = Join-Path $env:LOCALAPPDATA 'easyMirror\logs\easymirror.log'
           if (Test-Path $log) { Get-Content $log | Select-Object -Last 40 }
           if (-not $ok) { $proc.Kill(); throw "Smoke test timed out" }
           if ($proc.ExitCode -ne 0) { throw ("Smoke test failed, exit code 0x{0:X8}" -f $proc.ExitCode) }
@@ -139,8 +139,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: PCM-iOS ${{ github.ref_name }}
+          name: easyMirror ${{ github.ref_name }}
           body_path: docs/RELEASE_NOTES.md
           files: |
-            build/release/PCM-iOS-*-win64.zip
-            build/release/PCM-iOS-*-win64.exe
+            build/release/easyMirror-*-win64.zip
+            build/release/easyMirror-*-win64.exe

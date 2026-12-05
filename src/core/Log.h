@@ -1,4 +1,4 @@
-// PCM-iOS — logging facade.
+// easyMirror — logging facade.
 // Uses spdlog when PCM_USE_SPDLOG is defined (Windows app build), otherwise a
 // small built-in sink (unit tests, tools). The formatter understands "{}"
 // placeholders only, so the same call sites work in both configurations.

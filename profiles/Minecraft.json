@@ -36,21 +36,35 @@
       "x": 0.66,
       "y": 0.4,
       "radius": 0.2,
-      "sensitivity": 1.0
+      "sensitivity": 1.0,
+      "sensitivityY": 1.0
+    },
+    {
+      "type": "mouselook",
+      "label": "Xoay camera (giữ chuột phải)",
+      "holdKey": "Mouse2",
+      "mode": "cursor",
+      "x": 0.66,
+      "y": 0.4,
+      "radius": 0.2,
+      "sensitivity": 1.0,
+      "sensitivityY": 1.0
     },
     {
       "type": "tap",
       "label": "Đào / đánh (giữ)",
       "key": "Mouse1",
       "x": 0.5,
-      "y": 0.5
+      "y": 0.5,
+      "mode": "shooting"
     },
     {
       "type": "tap",
       "label": "Đặt / dùng",
       "key": "Mouse2",
       "x": 0.5,
-      "y": 0.5
+      "y": 0.5,
+      "mode": "shooting"
     },
     {
       "type": "tap",
@@ -120,21 +134,24 @@
       "label": "Túi đồ",
       "key": "E",
       "x": 0.73,
-      "y": 0.94
+      "y": 0.94,
+      "exitShooting": true
     },
     {
       "type": "tap",
       "label": "Trò chuyện",
       "key": "T",
       "x": 0.44,
-      "y": 0.05
+      "y": 0.05,
+      "exitShooting": true
     },
     {
       "type": "tap",
       "label": "Tạm dừng",
       "key": "Escape",
       "x": 0.5,
-      "y": 0.05
+      "y": 0.05,
+      "exitShooting": true
     }
   ]
 }

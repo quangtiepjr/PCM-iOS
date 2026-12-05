@@ -48,9 +48,12 @@ std::vector<OverlayItem> buildOverlay(const mapping::Profile& p) {
             }
             case MappingType::MouseLook: {
                 std::wstring t = L"Ngắm";  // "Ngắm" (aim)
+                if (m.hold) t = L"Xoay";  // hold-to-turn camera, e.g. "Xoay RMB"
                 const hid::InputCode toggle = m.key ? m.key : p.lockKey;
                 if (toggle) t += L" " + keyText(toggle);
-                out.push_back(label(m.point, t, m.radius));
+                OverlayItem it = label(m.point, t, m.hold ? 0.f : m.radius);
+                if (m.hold) it.dy = 0.06f;  // do not cover the aim label at the same anchor
+                out.push_back(std::move(it));
                 break;
             }
             case MappingType::FreeLook:

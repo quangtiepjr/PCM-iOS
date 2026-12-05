@@ -33,7 +33,7 @@ Ghi kết quả vào bảng; mỗi mục ghi model iPhone, phiên bản iOS, cá
 | --- | --- | --- |
 | PC nhận diện iPhone qua cáp | `DeviceManager` (usbmuxd events + quét) | Đã cài đặt, cần T1 |
 | Đọc thông tin thiết bị | lockdownd | Đã cài đặt, cần T3 |
-| Hiển thị màn hình thời gian thực | PCM Companion + StreamSession + D3D11VA + D3D11 | Đã cài đặt; đường giao thức/giải mã đã kiểm bằng giả lập; cần T4 |
+| Hiển thị màn hình thời gian thực | easyMirror + StreamSession + D3D11VA + D3D11 | Đã cài đặt; đường giao thức/giải mã đã kiểm bằng giả lập; cần T4 |
 | Ổn định trong thời gian dài | Hàng đợi có giới hạn, tự kết nối lại, back-pressure hai đầu, log xoay vòng | Cần T7 |
 | Chuột và bàn phím cho thao tác iOS hỗ trợ | Bridge BLE HID / Bluetooth PC / WDA | Đã cài đặt, cần T9–T10 |
 | Key Mapping nếu có phương thức chạm khả thi | MappingEngine + trình chỉnh + profile JSON | Đã cài đặt (giới hạn 1 con trỏ với HID), cần T11 |

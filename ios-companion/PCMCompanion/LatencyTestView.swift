@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 /// Black screen that turns white the instant it is touched (UIKit touch
-/// callbacks, no gesture-recogniser delay). PCM-iOS taps the centre and times
+/// callbacks, no gesture-recogniser delay). easyMirror taps the centre and times
 /// how long the white frame takes to arrive back on the PC.
 struct LatencyTestView: View {
     @Environment(\.dismiss) private var dismiss

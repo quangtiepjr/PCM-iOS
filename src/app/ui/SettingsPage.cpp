@@ -23,7 +23,9 @@ SettingsPage::SettingsPage(AppController* c, QWidget* parent) : QWidget(parent),
     auto* root = new QVBoxLayout(content);
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(14);
-    root->addWidget(pageTitle(tr("Cài đặt")));
+    QLabel* saved = nullptr;
+    root->addWidget(pageHeader(tr("Cài đặt"), &saved));
+    root->addWidget(mutedLabel(tr("Thay đổi được áp dụng và lưu ngay, không cần bấm nút.")));
 
     QVBoxLayout* b = nullptr;
     auto* stream = makeCard(tr("Truyền hình ảnh"), &b);
@@ -72,6 +74,8 @@ SettingsPage::SettingsPage(AppController* c, QWidget* parent) : QWidget(parent),
     theme_->addItem(tr("Theo Windows"), "system");
     theme_->addItem(tr("Sáng"), "light");
     theme_->addItem(tr("Tối"), "dark");
+    theme_->addItem(tr("Liquid Glass (sáng)"), "glass");
+    theme_->addItem(tr("Liquid Glass (tối)"), "glass-dark");
     lf->addRow(tr("Chủ đề"), theme_);
     b->addLayout(lf);
     tray_ = new QCheckBox(tr("Thu nhỏ xuống khay hệ thống khi đóng"));
@@ -84,7 +88,7 @@ SettingsPage::SettingsPage(AppController* c, QWidget* parent) : QWidget(parent),
     auto* af = new QFormLayout;
     devicePort_ = new QSpinBox;
     devicePort_->setRange(1024, 65535);
-    af->addRow(tr("Cổng PCM Companion trên iPhone"), devicePort_);
+    af->addRow(tr("Cổng phát của app easyMirror trên iPhone"), devicePort_);
     debugTcp_ = new QLineEdit;
     debugTcp_->setPlaceholderText("127.0.0.1:41720 — để trống khi dùng iPhone thật");
     af->addRow(tr("Nguồn giả lập (TCP)"), debugTcp_);
@@ -110,22 +114,15 @@ SettingsPage::SettingsPage(AppController* c, QWidget* parent) : QWidget(parent),
     b->addWidget(refreshLog, 0, Qt::AlignLeft);
     root->addWidget(adv);
 
-    auto* about = makeCard(tr("Giới thiệu"), &b);
-    b->addWidget(new QLabel(tr("PCM-iOS %1 — PC Mirroring for iOS").arg(QApplication::applicationVersion())));
-    b->addWidget(mutedLabel(tr("Tác giả, credits và giấy phép: trang \"Giới thiệu & Credits\" ở thanh bên. "
-                               "Không thu thập dữ liệu, không gửi gì ra Internet.")));
-    root->addWidget(about);
-
-    auto* applyBtn = new QPushButton(tr("Áp dụng"));
-    applyBtn->setObjectName("primary");
-    root->addWidget(applyBtn, 0, Qt::AlignLeft);
     root->addStretch();
 
     auto* outer = new QVBoxLayout(this);
     outer->setContentsMargins(0, 0, 0, 0);
     outer->addWidget(makePage(content));
 
-    connect(applyBtn, &QPushButton::clicked, this, &SettingsPage::apply);
+    auto_ = new AutoApply(this, [this] { apply(); }, saved);
+    auto_->watch({codec_, fps_, bitrate_, res_, keyInterval_, lowLatency_, hwDecode_, autoQuality_, autoStart_, theme_,
+                  tray_, notify_, devicePort_, debugTcp_, verbose_});
     connect(openLogs, &QPushButton::clicked, this,
             [] { QDesktopServices::openUrl(QUrl::fromLocalFile(AppSettings::logDir())); });
     auto reloadLog = [this] {
@@ -139,7 +136,7 @@ SettingsPage::SettingsPage(AppController* c, QWidget* parent) : QWidget(parent),
         const auto st = checkAppleSupport();
         const PerfSnapshot& p = c_->perf()->last();
         QString d;
-        d += QString("PCM-iOS %1 on %2 (%3)\n")
+        d += QString("easyMirror %1 on %2 (%3)\n")
                  .arg(QApplication::applicationVersion(), QSysInfo::prettyProductName(), QSysInfo::currentCpuArchitecture());
         d += QString("Apple service installed=%1 running=%2 usbmux=%3\n")
                  .arg(QString::fromLatin1(st.serviceInstalled ? "yes" : "no"),
@@ -161,6 +158,7 @@ SettingsPage::SettingsPage(AppController* c, QWidget* parent) : QWidget(parent),
 
 void SettingsPage::load() {
     const AppSettings& s = c_->settings();
+    if (auto_) auto_->setSuspended(true);
     codec_->setCurrentIndex(std::max(0, codec_->findData(s.codec)));
     fps_->setCurrentIndex(std::max(0, fps_->findData(s.fps)));
     bitrate_->setValue(s.bitrateMbps);
@@ -177,6 +175,7 @@ void SettingsPage::load() {
     devicePort_->setValue(s.devicePort);
     debugTcp_->setText(s.debugTcpEndpoint);
     verbose_->setChecked(s.verboseLog);
+    if (auto_) auto_->setSuspended(false);
 }
 
 void SettingsPage::apply() {

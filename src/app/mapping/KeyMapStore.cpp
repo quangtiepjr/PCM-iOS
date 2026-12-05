@@ -63,14 +63,18 @@ QJsonObject KeyMapStore::toJson(const Profile& p) {
                 o["radius"] = m.radius;
                 break;
             case MappingType::MouseLook:
-                if (m.key) o["toggleKey"] = keyName(m.key);
+                if (m.key) o[m.hold ? "holdKey" : "toggleKey"] = keyName(m.key);
                 o["radius"] = m.radius;
                 o["sensitivity"] = m.sensitivity;
+                o["sensitivityY"] = m.sensitivityY;
+                if (m.invertY) o["invertY"] = true;
                 break;
             case MappingType::FreeLook:
                 o["key"] = keyName(m.key);
                 o["radius"] = m.radius;
                 o["sensitivity"] = m.sensitivity;
+                o["sensitivityY"] = m.sensitivityY;
+                if (m.invertY) o["invertY"] = true;
                 break;
             case MappingType::SkillCast:
             case MappingType::MoveToCursor:
@@ -93,6 +97,8 @@ QJsonObject KeyMapStore::toJson(const Profile& p) {
                 break;
             }
         }
+        if (m.mode != mapping::MappingMode::Always) o["mode"] = mapping::toString(m.mode);
+        if (m.exitShooting) o["exitShooting"] = true;
         arr.append(o);
     }
     QJsonObject root{{"format", "pcm-keymap/1"},
@@ -129,6 +135,14 @@ std::optional<Profile> KeyMapStore::fromJson(const QJsonObject& o, QString* erro
         x.right = keyCode(m.value("right"));
         x.radius = static_cast<float>(m.value("radius").toDouble(0.10));
         x.sensitivity = static_cast<float>(m.value("sensitivity").toDouble(1.0));
+        x.sensitivityY = static_cast<float>(m.value("sensitivityY").toDouble(x.sensitivity));
+        x.invertY = m.value("invertY").toBool(false);
+        x.mode = mapping::mappingModeFromString(m.value("mode").toString().toStdString());
+        x.exitShooting = m.value("exitShooting").toBool(false);
+        if (m.contains("holdKey")) {
+            x.key = keyCode(m.value("holdKey"));
+            x.hold = true;
+        }
         x.durationMs = m.value("durationMs").toInt(120);
         x.intervalMs = m.value("intervalMs").toInt(80);
         x.key2 = keyCode(m.value("key2"));

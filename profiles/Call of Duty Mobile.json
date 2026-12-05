@@ -22,21 +22,35 @@
       "x": 0.62,
       "y": 0.42,
       "radius": 0.18,
-      "sensitivity": 1.0
+      "sensitivity": 1.0,
+      "sensitivityY": 1.0
+    },
+    {
+      "type": "mouselook",
+      "label": "Xoay camera (giữ chuột phải)",
+      "holdKey": "Mouse2",
+      "mode": "cursor",
+      "x": 0.62,
+      "y": 0.42,
+      "radius": 0.18,
+      "sensitivity": 1.0,
+      "sensitivityY": 1.0
     },
     {
       "type": "tap",
       "label": "Bắn",
       "key": "Mouse1",
       "x": 0.86,
-      "y": 0.6
+      "y": 0.6,
+      "mode": "shooting"
     },
     {
       "type": "tap",
       "label": "Ngắm (ADS)",
       "key": "Mouse2",
       "x": 0.94,
-      "y": 0.5
+      "y": 0.5,
+      "mode": "shooting"
     },
     {
       "type": "tap",
@@ -92,7 +106,8 @@
       "label": "Bản đồ",
       "key": "M",
       "x": 0.1,
-      "y": 0.18
+      "y": 0.18,
+      "exitShooting": true
     }
   ]
 }

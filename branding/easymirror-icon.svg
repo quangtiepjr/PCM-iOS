@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- easyMirror app icon: an iPhone and its reflection across a glass mirror line.
+       Source for every raster icon (Windows .ico, iPhone AppIcon, in-app logo).
+       tools/render_icons.py renders it; set ROUNDED=0 there for the full-bleed iOS version. -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2F8CFF"/>
+      <stop offset="0.55" stop-color="#5B5CF0"/>
+      <stop offset="1" stop-color="#A24DF2"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.3" cy="0.18" r="0.75">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.42"/>
+      <stop offset="0.6" stop-color="#FFFFFF" stop-opacity="0.06"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="phone" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E4E9FF"/>
+    </linearGradient>
+    <linearGradient id="reflect" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0.12"/>
+    </linearGradient>
+    <linearGradient id="screen" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3B7BFF"/>
+      <stop offset="1" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="axis" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#FFFFFF" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="tile"><rect id="tileShape" x="0" y="0" width="1024" height="1024" rx="ROUNDING"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <rect width="1024" height="1024" fill="url(#glow)"/>
+    <!-- reflection (right of the mirror line) -->
+    <g transform="translate(1024,0) scale(-1,1)">
+      <rect x="196" y="232" width="286" height="560" rx="62" fill="url(#reflect)"/>
+      <rect x="222" y="262" width="234" height="500" rx="40" fill="url(#screen)" fill-opacity="0.45"/>
+      <path d="M286 560 L339 506 L364 531 L414 470" fill="none" stroke="#FFFFFF" stroke-width="22"
+            stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.45"/>
+    </g>
+    <!-- phone (left of the mirror line) -->
+    <rect x="196" y="232" width="286" height="560" rx="62" fill="url(#phone)"/>
+    <rect x="222" y="262" width="234" height="500" rx="40" fill="url(#screen)"/>
+    <rect x="296" y="282" width="86" height="22" rx="11" fill="#0B1020" fill-opacity="0.85"/>
+    <path d="M286 560 L339 506 L364 531 L414 470" fill="none" stroke="#FFFFFF" stroke-width="22"
+          stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.95"/>
+    <!-- mirror line -->
+    <rect x="503" y="176" width="18" height="672" rx="9" fill="url(#axis)"/>
+    <!-- glass sheen across the top -->
+    <path d="M0 0 H1024 V280 C760 340 300 230 0 340 Z" fill="#FFFFFF" fill-opacity="0.08"/>
+  </g>
+</svg>

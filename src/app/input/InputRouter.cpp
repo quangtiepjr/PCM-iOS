@@ -54,6 +54,7 @@ void InputRouter::setMappingActive(bool on) {
     mappingActive_ = on;
     engine_.setEnabled(on);
     if (!on) tick_.stop();
+    afterMappingEvent();
 }
 
 void InputRouter::setProfile(const mapping::Profile& p) {
@@ -91,6 +92,17 @@ void InputRouter::flushWarnings() {
     }
 }
 
+void InputRouter::afterMappingEvent() {
+    if (engine_.hasPendingWork()) tick_.start();
+    if (engine_.takeUnlockRequest()) emit mouseLockOffRequested();
+    const bool wantCapture = mappingActive_ && engine_.holdLookActive();
+    if (wantCapture != lookCapture_) {
+        lookCapture_ = wantCapture;
+        emit lookCaptureRequested(wantCapture);
+    }
+    flushWarnings();
+}
+
 void InputRouter::tick() {
     engine_.tick(nowUs());
     flushWarnings();
@@ -117,11 +129,8 @@ void InputRouter::onPointerPressed(NormPoint p, Qt::MouseButton b) {
     if (mappingActive_) {
         engine_.onPointer(p);  // skills and move-to-cursor aim at the click
         const bool used = engine_.onKey(mouseCode(b), true, nowUs());
-        flushWarnings();
-        if (used) {
-            if (engine_.hasPendingWork()) tick_.start();
-            return;
-        }
+        afterMappingEvent();
+        if (used) return;
     }
     if (!backend_) return;
     switch (b) {
@@ -166,7 +175,7 @@ void InputRouter::onPointerReleased(NormPoint p, Qt::MouseButton b) {
     if (mappingActive_) {
         engine_.onPointer(p);
         const bool used = engine_.onKey(mouseCode(b), false, nowUs());
-        flushWarnings();
+        afterMappingEvent();
         if (used) return;
     }
     if (b == Qt::LeftButton && leftDown_) {
@@ -183,8 +192,7 @@ void InputRouter::onWheel(NormPoint p, int vSteps, int hSteps) {
             used |= engine_.onKey(code, true, nowUs());
             engine_.onKey(code, false, nowUs());
         }
-        flushWarnings();
-        if (engine_.hasPendingWork()) tick_.start();  // pinch zoom runs on the tick
+        afterMappingEvent();  // pinch zoom runs on the tick
         if (used) return;
     }
     if (backend_) backend_->scroll(p, vSteps, hSteps);
@@ -197,10 +205,10 @@ void InputRouter::onKey(quint32 vk, quint32 scanCode, bool down, bool autoRepeat
         if (down && !autoRepeat) emit mouseLockToggleRequested();  // shooting mode on/off
         return;
     }
-    if (mappingActive_ && engine_.onKey(usage, down, nowUs())) {
-        if (engine_.hasPendingWork()) tick_.start();
-        flushWarnings();
-        return;
+    if (mappingActive_) {
+        const bool used = engine_.onKey(usage, down, nowUs());
+        afterMappingEvent();
+        if (used) return;
     }
     if (!backend_ || autoRepeat) return;  // iOS generates its own key repeat
     if (ctrlAsCmd_) {
@@ -213,7 +221,7 @@ void InputRouter::onKey(quint32 vk, quint32 scanCode, bool down, bool autoRepeat
 void InputRouter::onRawMouse(int dx, int dy) {
     if (!mappingActive_) return;
     // Sub-count accumulation so low sensitivities stay smooth.
-    const double fx = dx * lookScale_ + lookRemX_, fy = dy * lookScale_ + lookRemY_;
+    const double fx = dx * lookScaleX_ + lookRemX_, fy = dy * lookScaleY_ + lookRemY_;
     const int ix = static_cast<int>(std::trunc(fx)), iy = static_cast<int>(std::trunc(fy));
     lookRemX_ = fx - ix;
     lookRemY_ = fy - iy;
@@ -222,13 +230,16 @@ void InputRouter::onRawMouse(int dx, int dy) {
 }
 
 void InputRouter::onLockedButton(Qt::MouseButton b, bool down) {
-    if (mappingActive_ && engine_.onKey(mouseCode(b), down, nowUs()))
-        if (engine_.hasPendingWork()) tick_.start();
-    flushWarnings();
+    if (mappingActive_) engine_.onKey(mouseCode(b), down, nowUs());
+    afterMappingEvent();
 }
 
 void InputRouter::onFocusLost() {
     engine_.releaseAll();
+    if (lookCapture_) {
+        lookCapture_ = false;
+        emit lookCaptureRequested(false);
+    }
     leftDown_ = false;
     longPress_.stop();
     if (backend_) backend_->releaseAll();
@@ -320,7 +331,7 @@ void InputRouter::typeAsciiViaHid(const QString& text) {
         if (shift) backend_->key(hid::kLeftShift, false);
     }
     if (skipped)
-        emit textRouteInfo(tr("Một số ký tự không gõ được qua bàn phím HID. Hãy bật PCM Broadcast để dán Unicode, "
+        emit textRouteInfo(tr("Một số ký tự không gõ được qua bàn phím HID. Hãy bật easyMirror để dán Unicode, "
                               "hoặc dùng bàn phím tiếng Việt (Telex) trên iPhone."));
 }
 

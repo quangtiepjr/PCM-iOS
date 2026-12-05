@@ -4,7 +4,7 @@
 
 namespace pcm {
 
-// Writes a minidump (%LOCALAPPDATA%\PCM-iOS\crash\*.dmp) and flushes the log
+// Writes a minidump (%LOCALAPPDATA%\easyMirror\crash\*.dmp) and flushes the log
 // on unhandled SEH exceptions and std::terminate.
 void installCrashHandler(const QString& crashDir);
 

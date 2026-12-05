@@ -9,6 +9,7 @@
 
 #include <QApplication>
 #include <QCloseEvent>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QMenu>
@@ -18,24 +19,44 @@
 #include "AppController.h"
 #include "Pages.h"
 #include "Theme.h"
+#include "Widgets.h"
 #include "device/DeviceManager.h"
 #include "input/InputRouter.h"
 #include "perf/PerfMonitor.h"
 #include "render/VideoWidget.h"
 
+#include <iterator>
+
 namespace pcm::ui {
 
 namespace {
-enum PageIndex { kDashboard, kDevices, kMirror, kInput, kKeyMap, kPerf, kSettings, kAbout };
+enum PageIndex { kDashboard, kDevices, kMirror, kInput, kKeyMap, kPerf, kSettings, kShortcuts, kAbout };
+
+struct NavItem {
+    Glyph g;
+    const char* text;
+};
+const NavItem kNav[] = {
+    {Glyph::Home, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Tổng quan")},
+    {Glyph::Phone, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Thiết bị")},
+    {Glyph::Screen, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Phản chiếu")},
+    {Glyph::Mouse, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Bàn phím & chuột")},
+    {Glyph::Game, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Key Mapping")},
+    {Glyph::Speed, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Hiệu suất")},
+    {Glyph::Settings, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Cài đặt")},
+    {Glyph::Keyboard, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Phím tắt")},
+};
+const NavItem kNavFooter = {Glyph::Info, QT_TRANSLATE_NOOP("pcm::ui::MainWindow", "Giới thiệu & Credits")};
 }
 
 MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent), c_(c) {
-    setWindowTitle(QStringLiteral("PCM-iOS"));
-    setWindowIcon(glyphIcon(Glyph::Phone, accent()));
+    setWindowTitle(QStringLiteral("easyMirror"));
+    setWindowIcon(QIcon(QStringLiteral(":/branding/logo.png")));
     resize(1280, 820);
     setMinimumSize(900, 600);
 
-    auto* central = new QWidget;
+    backdrop_ = new Backdrop;  // page colour, or the Liquid Glass colour wash
+    auto* central = backdrop_;
     auto* h = new QHBoxLayout(central);
     h->setContentsMargins(0, 0, 0, 0);
     h->setSpacing(0);
@@ -54,16 +75,27 @@ MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent),
     stack_->addWidget(keymap_);
     stack_->addWidget(new PerformancePage(c_));
     stack_->addWidget(settings);
+    stack_->addWidget(new ShortcutsPage(c_));
     stack_->addWidget(new AboutPage);
     h->addWidget(stack_, 1);
     setCentralWidget(central);
 
     c_->attachVideo(mirror_->video());
 
-    connect(nav_, &QListWidget::currentRowChanged, stack_, &QStackedWidget::setCurrentIndex);
-    nav_->setFocusPolicy(Qt::NoFocus);  // arrow keys belong to the iPhone, not the page list
-    // setCurrentRow is overloaded, so connect through a lambda.
-    connect(dashboard, &DashboardPage::navigate, nav_, [this](int row) { nav_->setCurrentRow(row); });
+    connect(nav_, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row < 0) return;
+        navFooter_->clearSelection();
+        navFooter_->setCurrentRow(-1);
+        stack_->setCurrentIndex(row);
+    });
+    connect(navFooter_, &QListWidget::itemPressed, this, [this] { goTo(kAbout); });
+    connect(navFooter_, &QListWidget::currentRowChanged, this, [this](int row) {
+        if (row == 0) goTo(kAbout);
+    });
+    // Arrow keys belong to the iPhone, not the page lists.
+    nav_->setFocusPolicy(Qt::NoFocus);
+    navFooter_->setFocusPolicy(Qt::NoFocus);
+    connect(dashboard, &DashboardPage::navigate, this, [this](int page) { goTo(page); });
     connect(mirror_, &MirrorPage::fullscreenRequested, this, &MainWindow::toggleFullscreen);
     connect(mirror_, &MirrorPage::sendTextRequested, this, &MainWindow::promptSendText);
     connect(settings, &SettingsPage::themeChanged, this, &MainWindow::retheme);
@@ -90,7 +122,7 @@ MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent),
     connect(c_->devices(), &DeviceManager::activeChanged, this, updateDevice);
     connect(c_, &AppController::streamStateChanged, this, [this](const QString& t, bool streaming) {
         sbStream_->setText(t);
-        if (streaming && stack_->currentIndex() == kDashboard) nav_->setCurrentRow(kMirror);
+        if (streaming && stack_->currentIndex() == kDashboard) goTo(kMirror);
     });
     connect(c_, &AppController::backendStatus, this, [this](const QString& t, bool ready) {
         sbControl_->setText((ready ? QStringLiteral("🖱 ") : QStringLiteral("🖱✕ ")) + t.left(48));
@@ -120,7 +152,7 @@ MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent),
     // Tray
     tray_ = new QSystemTrayIcon(windowIcon(), this);
     auto* menu = new QMenu(this);
-    menu->addAction(tr("Hiện PCM-iOS"), this, [this] {
+    menu->addAction(tr("Hiện easyMirror"), this, [this] {
         showNormal();
         activateWindow();
     });
@@ -131,7 +163,7 @@ MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent),
         close();
     });
     tray_->setContextMenu(menu);
-    tray_->setToolTip(QStringLiteral("PCM-iOS"));
+    tray_->setToolTip(QStringLiteral("easyMirror"));
     connect(tray_, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
         if (r == QSystemTrayIcon::Trigger) {
             showNormal();
@@ -150,26 +182,62 @@ void MainWindow::buildSidebar() {
     auto* v = new QVBoxLayout(sidebar_);
     v->setContentsMargins(0, 6, 0, 10);
     v->setSpacing(0);
-    auto* title = new QLabel(QStringLiteral("PCM-iOS"));
+    auto* brand = new QWidget;
+    auto* bl = new QHBoxLayout(brand);
+    bl->setContentsMargins(18, 14, 12, 14);
+    bl->setSpacing(10);
+    auto* logo = new QLabel;
+    logo->setPixmap(QIcon(QStringLiteral(":/branding/logo.png")).pixmap(QSize(40, 40)));
+    logo->setFixedSize(40, 40);
+    auto* names = new QVBoxLayout;
+    names->setSpacing(0);
+    auto* title = new QLabel(QStringLiteral("easyMirror"));
     title->setObjectName("appTitle");
-    auto* sub = new QLabel(tr("PC Mirroring for iOS"));
+    auto* sub = new QLabel(tr("iPhone trên màn hình PC"));
     sub->setObjectName("appSubtitle");
-    v->addWidget(title);
-    v->addWidget(sub);
+    names->addWidget(title);
+    names->addWidget(sub);
+    bl->addWidget(logo);
+    bl->addLayout(names, 1);
+    v->addWidget(brand);
     nav_ = new QListWidget;
     nav_->setObjectName("nav");
     nav_->setIconSize(QSize(20, 20));
-    const struct {
-        Glyph g;
-        const char* text;
-    } items[] = {
-        {Glyph::Home, QT_TR_NOOP("Tổng quan")},        {Glyph::Phone, QT_TR_NOOP("Thiết bị")},
-        {Glyph::Screen, QT_TR_NOOP("Phản chiếu")},     {Glyph::Mouse, QT_TR_NOOP("Bàn phím & chuột")},
-        {Glyph::Game, QT_TR_NOOP("Key Mapping")},      {Glyph::Speed, QT_TR_NOOP("Hiệu suất")},
-        {Glyph::Settings, QT_TR_NOOP("Cài đặt")},      {Glyph::Info, QT_TR_NOOP("Giới thiệu & Credits")},
-    };
-    for (const auto& it : items) nav_->addItem(new QListWidgetItem(glyphIcon(it.g), tr(it.text)));
+    for (const auto& it : kNav) nav_->addItem(new QListWidgetItem(glyphIcon(it.g), tr(it.text)));
     v->addWidget(nav_, 1);
+
+    // About & Credits sits apart, at the very bottom of the sidebar.
+    auto* sep = new QFrame;
+    sep->setObjectName("sidebarSep");
+    v->addWidget(sep);
+    navFooter_ = new QListWidget;
+    navFooter_->setObjectName("nav");
+    navFooter_->setIconSize(QSize(20, 20));
+    navFooter_->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    navFooter_->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    navFooter_->addItem(new QListWidgetItem(glyphIcon(kNavFooter.g), tr(kNavFooter.text)));
+    navFooter_->setFixedHeight(50);
+    v->addWidget(navFooter_);
+    auto* version = new QLabel(tr("Phiên bản %1").arg(QApplication::applicationVersion()));
+    version->setObjectName("version");
+    v->addWidget(version);
+}
+
+void MainWindow::goTo(int page) {
+    if (page == kAbout) {
+        {
+            QSignalBlocker b(nav_);
+            nav_->clearSelection();
+            nav_->setCurrentRow(-1);
+        }
+        {
+            QSignalBlocker b(navFooter_);
+            navFooter_->setCurrentRow(0);
+        }
+        stack_->setCurrentIndex(kAbout);
+        return;
+    }
+    nav_->setCurrentRow(page);
 }
 
 void MainWindow::buildShortcuts() {
@@ -199,7 +267,7 @@ void MainWindow::toggleFullscreen() {
     mirror_->controlStrip()->setVisible(!fullscreen_);
     if (fullscreen_) {
         wasMaximized_ = isMaximized();
-        nav_->setCurrentRow(kMirror);
+        goTo(kMirror);
         showFullScreen();
         mirror_->video()->setFocus();
     } else if (wasMaximized_) {
@@ -222,7 +290,7 @@ void MainWindow::promptSendText() {
     bool ok = false;
     const QString text = QInputDialog::getMultiLineText(
         this, tr("Gửi văn bản tới iPhone"),
-        tr("Văn bản (hỗ trợ tiếng Việt, emoji khi PCM Broadcast đang chạy). Ô nhập liệu trên iPhone phải đang được chọn:"),
+        tr("Văn bản (hỗ trợ tiếng Việt, emoji khi easyMirror đang chạy). Ô nhập liệu trên iPhone phải đang được chọn:"),
         {}, &ok);
     if (ok && !text.isEmpty()) c_->sendText(text);
     mirror_->video()->setFocus();
@@ -230,10 +298,11 @@ void MainWindow::promptSendText() {
 
 void MainWindow::retheme() {
     applyTheme(c_->settings().theme);
-    const Glyph glyphs[] = {Glyph::Home, Glyph::Phone, Glyph::Screen, Glyph::Mouse,
-                            Glyph::Game, Glyph::Speed, Glyph::Settings, Glyph::Info};
-    const int n = static_cast<int>(sizeof(glyphs) / sizeof(glyphs[0]));
-    for (int i = 0; i < nav_->count() && i < n; ++i) nav_->item(i)->setIcon(glyphIcon(glyphs[i]));
+    const int n = static_cast<int>(std::size(kNav));
+    for (int i = 0; i < nav_->count() && i < n; ++i) nav_->item(i)->setIcon(glyphIcon(kNav[i].g));
+    if (navFooter_->count() > 0) navFooter_->item(0)->setIcon(glyphIcon(kNavFooter.g));
+    mirror_->retheme();
+    backdrop_->themeChanged();
 }
 
 void MainWindow::changeEvent(QEvent* e) {

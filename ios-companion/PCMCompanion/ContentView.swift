@@ -12,6 +12,20 @@ struct ContentView: View {
         NavigationStack {
             List {
                 Section {
+                    HStack(spacing: 14) {
+                        Image("Logo")
+                            .resizable()
+                            .frame(width: 56, height: 56)
+                            .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("easyMirror").font(.title2.bold())
+                            Text("iPhone trên màn hình PC").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.vertical, 4)
+                }
+
+                Section {
                     HStack(spacing: 16) {
                         ZStack {
                             Circle().fill(active ? Color.green : Color.accentColor).frame(width: 72, height: 72)
@@ -19,8 +33,8 @@ struct ContentView: View {
                         }
                         VStack(alignment: .leading, spacing: 4) {
                             Text(active ? "Đang phát màn hình" : "Chưa phát").font(.headline)
-                            Text(active ? (hostConnected ? "PCM-iOS trên máy tính đã kết nối" : "Chờ PCM-iOS kết nối qua cáp USB")
-                                        : "Chạm nút tròn → chọn PCM Broadcast → Bắt đầu phát")
+                            Text(active ? (hostConnected ? "easyMirror trên máy tính đã kết nối" : "Chờ easyMirror kết nối qua cáp USB")
+                                        : "Chạm nút tròn → chọn easyMirror → Bắt đầu phát")
                                 .font(.subheadline).foregroundStyle(.secondary)
                             if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
                         }
@@ -31,25 +45,25 @@ struct ContentView: View {
                 Section("Kết nối") {
                     Label("Cắm iPhone vào máy tính bằng cáp, chọn Tin cậy khi được hỏi.", systemImage: "cable.connector")
                     Label("Hình ảnh đi qua cáp USB (usbmuxd), không qua Wi-Fi hay Internet.", systemImage: "lock.shield")
-                    Label("Bạn cũng có thể bắt đầu từ Trung tâm điều khiển: giữ nút Ghi màn hình → PCM Broadcast.",
+                    Label("Bạn cũng có thể bắt đầu từ Trung tâm điều khiển: giữ nút Ghi màn hình → easyMirror.",
                           systemImage: "record.circle")
                 }
 
                 Section {
                     Label("Bật AssistiveTouch: Cài đặt → Trợ năng → Cảm ứng → AssistiveTouch.", systemImage: "hand.point.up.left")
-                    Label("Ghép nối bridge Bluetooth \"PCM-iOS HID\" trong Cài đặt → Bluetooth.", systemImage: "dot.radiowaves.left.and.right")
+                    Label("Ghép nối bridge Bluetooth \"easyMirror HID\" trong Cài đặt → Bluetooth.", systemImage: "dot.radiowaves.left.and.right")
                     Label("Gõ tiếng Việt: thêm bàn phím Tiếng Việt (Telex) cho bàn phím phần cứng, hoặc dùng nút Gửi văn bản trên PC.",
                           systemImage: "keyboard")
                 } header: {
                     Text("Điều khiển bằng chuột và bàn phím")
                 } footer: {
-                    Text("iOS không cho ứng dụng giả lập thao tác chạm. PCM-iOS điều khiển bằng chuột/bàn phím Bluetooth "
+                    Text("iOS không cho ứng dụng giả lập thao tác chạm. easyMirror điều khiển bằng chuột/bàn phím Bluetooth "
                          + "(AssistiveTouch) hoặc WebDriverAgent khi bật Developer Mode.")
                 }
 
                 Section("Đo độ trễ") {
                     Button("Mở màn hình đo độ trễ") { showLatency = true }
-                    Text("Bật phát màn hình, mở màn hình này rồi bấm \"Bắt đầu đo\" trong trang Hiệu suất của PCM-iOS.")
+                    Text("Bật phát màn hình, mở màn hình này rồi bấm \"Bắt đầu đo\" trong trang Hiệu suất của easyMirror.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
@@ -61,17 +75,18 @@ struct ContentView: View {
                             .multilineTextAlignment(.trailing)
                             .onSubmit(savePort)
                     }
-                    Text("Phải trùng với Cài đặt → Nâng cao → Cổng PCM Companion trên PC. Có hiệu lực ở lần phát sau.")
+                    Text("Phải trùng với Cài đặt → Nâng cao → Cổng easyMirror trên PC. Có hiệu lực ở lần phát sau.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
 
                 Section {
-                    Text("PCM Companion không thu thập hay gửi dữ liệu ra Internet. Luồng hình chỉ mở trên giao diện "
+                    Text("easyMirror không thu thập hay gửi dữ liệu ra Internet. Luồng hình chỉ mở trên giao diện "
                          + "loopback của iPhone và chỉ máy tính nối cáp mới truy cập được.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
             }
-            .navigationTitle("PCM Companion")
+            .navigationTitle("easyMirror")
+            .navigationBarTitleDisplayMode(.inline)
             .fullScreenCover(isPresented: $showLatency) { LatencyTestView() }
             .onReceive(timer) { _ in refresh() }
             .onDisappear(perform: savePort)

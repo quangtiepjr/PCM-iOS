@@ -1,14 +1,14 @@
 <#
 .SYNOPSIS
-  One-shot local build of PCM-iOS on Windows 10/11 x64.
+  One-shot local build of easyMirror on Windows 10/11 x64.
 
 .DESCRIPTION
   Checks the toolchain, fetches an LGPL FFmpeg build with D3D11VA, configures
   with the CMake preset (vcpkg manifest installs libimobiledevice, libplist,
   libusbmuxd, spdlog), builds, runs unit tests and produces:
-     build\release\PCM-iOS.exe
-     build\release\PCM-iOS-<ver>-win64.zip   (portable)
-     build\release\PCM-iOS-<ver>-win64.exe   (NSIS installer, if makensis is on PATH)
+     build\release\easyMirror.exe
+     build\release\easyMirror-<ver>-win64.zip   (portable)
+     build\release\easyMirror-<ver>-win64.exe   (NSIS installer, if makensis is on PATH)
 
 .EXAMPLE
   # From "x64 Native Tools Command Prompt for VS 2022" or a Developer PowerShell:
@@ -84,4 +84,4 @@ if (-not $NoPackage -and -not $Debug) {
     cpack -G $gens
     Pop-Location
 }
-Write-Host "`nXong. Chạy: build\$($preset -replace 'windows-','')\src\app\PCM-iOS.exe" -ForegroundColor Green
+Write-Host "`nXong. Chạy: build\$($preset -replace 'windows-','')\src\app\easyMirror.exe" -ForegroundColor Green

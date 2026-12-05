@@ -163,7 +163,7 @@ void HidBridgeBackend::handleFrame(const bridge::Frame& f) {
                          tr("Bridge %1 (fw %2) — iPhone đã kết nối Bluetooth").arg(port_, fw));
             else
                 setState(control::BackendState::Connecting,
-                         tr("Bridge %1 (fw %2) — chờ iPhone ghép nối Bluetooth \"PCM-iOS HID\"").arg(port_, fw));
+                         tr("Bridge %1 (fw %2) — chờ iPhone ghép nối Bluetooth \"easyMirror HID\"").arg(port_, fw));
             break;
         }
         case bridge::Cmd::Status:

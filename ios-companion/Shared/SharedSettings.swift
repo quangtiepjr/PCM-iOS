@@ -3,10 +3,10 @@
 import Foundation
 
 enum SharedSettings {
-    static let appGroup = "group.com.example.pcmios"
+    static let appGroup = "group.com.example.easymirror"
     /// Bundle ID of the embedded broadcast extension, read from the installed
     /// app. Sideloading tools re-sign with new bundle IDs, so a hard-coded ID
-    /// would stop the picker from pre-selecting PCM Broadcast.
+    /// would stop the picker from pre-selecting easyMirror.
     static var extensionBundleID: String {
         if let plugins = Bundle.main.builtInPlugInsURL,
            let items = try? FileManager.default.contentsOfDirectory(at: plugins, includingPropertiesForKeys: nil),
@@ -14,7 +14,7 @@ enum SharedSettings {
            let id = Bundle(url: appex)?.bundleIdentifier {
             return id
         }
-        return (Bundle.main.bundleIdentifier ?? "com.example.pcmios.PCMCompanion") + ".PCMBroadcast"
+        return (Bundle.main.bundleIdentifier ?? "com.example.easymirror") + ".Broadcast"
     }
 
     private static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }

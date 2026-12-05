@@ -1,5 +1,7 @@
 #include "VideoWidget.h"
 
+#include <QCursor>
+
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QWheelEvent>
@@ -80,7 +82,7 @@ void VideoWidget::mousePressEvent(QMouseEvent* e) {
 void VideoWidget::mouseDoubleClickEvent(QMouseEvent* e) { mousePressEvent(e); }
 
 void VideoWidget::mouseMoveEvent(QMouseEvent* e) {
-    if (locked_) return;  // deltas come from WM_INPUT
+    if (locked_ || lookCapture_) return;  // deltas come from WM_INPUT
     control::NormPoint p;
     const bool inside = toVideo(e->position(), p);
     const bool down = e->buttons() != Qt::NoButton;
@@ -126,6 +128,7 @@ void VideoWidget::keyReleaseEvent(QKeyEvent* e) {
 
 void VideoWidget::focusOutEvent(QFocusEvent* e) {
     QWidget::focusOutEvent(e);
+    setLookCapture(false);
     setMouseLock(false);
     emit focusLost();  // release every key/finger so nothing stays pressed on the iPhone
 }
@@ -143,37 +146,67 @@ void VideoWidget::clipCursorToSelf() {
 #endif
 }
 
-void VideoWidget::setMouseLock(bool on) {
-    if (on == locked_) return;
+bool VideoWidget::registerRawMouse(bool on) {
 #ifdef _WIN32
     RAWINPUTDEVICE rid{};
     rid.usUsagePage = 0x01;  // generic desktop
     rid.usUsage = 0x02;      // mouse
+    rid.dwFlags = on ? 0 : RIDEV_REMOVE;
+    rid.hwndTarget = on ? reinterpret_cast<HWND>(winId()) : nullptr;
+    if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
+        if (on) PCM_WARN("input", "RegisterRawInputDevices failed: {}", static_cast<unsigned long>(GetLastError()));
+        return false;
+    }
+#else
+    (void)on;
+#endif
+    return true;
+}
+
+void VideoWidget::setMouseLock(bool on) {
+    if (on == locked_) return;
     if (on) {
-        rid.dwFlags = 0;
-        rid.hwndTarget = reinterpret_cast<HWND>(winId());
-        if (!RegisterRawInputDevices(&rid, 1, sizeof(rid))) {
-            PCM_WARN("input", "RegisterRawInputDevices failed: {}", static_cast<unsigned long>(GetLastError()));
-            return;
-        }
+        if (lookCapture_) setLookCapture(false);
+        if (!registerRawMouse(true)) return;
         setFocus(Qt::OtherFocusReason);
         setCursor(Qt::BlankCursor);
         clipCursorToSelf();
     } else {
-        rid.dwFlags = RIDEV_REMOVE;
-        rid.hwndTarget = nullptr;
-        RegisterRawInputDevices(&rid, 1, sizeof(rid));
+        registerRawMouse(false);
+#ifdef _WIN32
         ClipCursor(nullptr);
+#endif
         unsetCursor();
     }
-#endif
     locked_ = on;
     emit mouseLockChanged(on);
 }
 
+void VideoWidget::setLookCapture(bool on) {
+    if (on == lookCapture_ || locked_) return;
+    if (on) {
+        if (!registerRawMouse(true)) return;
+        captureCursorPos_ = QCursor::pos();
+        setCursor(Qt::BlankCursor);
+#ifdef _WIN32
+        // Pin the hidden cursor where the drag started; raw deltas keep coming.
+        const RECT pin{captureCursorPos_.x(), captureCursorPos_.y(), captureCursorPos_.x() + 1, captureCursorPos_.y() + 1};
+        ClipCursor(&pin);
+#endif
+    } else {
+        registerRawMouse(false);
+#ifdef _WIN32
+        ClipCursor(nullptr);
+#endif
+        unsetCursor();
+        QCursor::setPos(captureCursorPos_);
+    }
+    lookCapture_ = on;
+}
+
 bool VideoWidget::nativeEvent(const QByteArray& type, void* message, qintptr* result) {
 #ifdef _WIN32
-    if (locked_ && type == "windows_generic_MSG") {
+    if ((locked_ || lookCapture_) && type == "windows_generic_MSG") {
         const MSG* msg = static_cast<const MSG*>(message);
         if (msg->message == WM_INPUT) {
             RAWINPUT raw{};

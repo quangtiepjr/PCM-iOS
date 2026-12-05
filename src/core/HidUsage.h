@@ -1,4 +1,4 @@
-// Canonical key identities. PCM-iOS uses USB HID Keyboard/Keypad page (0x07)
+// Canonical key identities. easyMirror uses USB HID Keyboard/Keypad page (0x07)
 // usages as the single key vocabulary: PC keys are translated to it once, key
 // maps store it, and HID backends send it unchanged to the iPhone.
 // Mouse buttons and wheel steps are encoded above 0x1000 so a key map can bind

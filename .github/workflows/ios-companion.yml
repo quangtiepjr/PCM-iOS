@@ -1,4 +1,4 @@
-name: PCM Companion (iOS)
+name: easyMirror (iOS)
 
 on:
   push:
@@ -30,16 +30,16 @@ jobs:
         working-directory: ios-companion
         run: |
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/PCMCompanion.app Payload/
-          zip -qry PCMCompanion-unsigned.ipa Payload
+          cp -R build/Build/Products/Release-iphoneos/easyMirror.app Payload/
+          zip -qry easyMirror-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: PCMCompanion-unsigned-ipa
-          path: ios-companion/PCMCompanion-unsigned.ipa
+          name: easyMirror-iPhone-unsigned-ipa
+          path: ios-companion/easyMirror-unsigned.ipa
       - name: Release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          name: PCM-iOS ${{ github.ref_name }}
+          name: easyMirror ${{ github.ref_name }}
           body_path: docs/RELEASE_NOTES.md
-          files: ios-companion/PCMCompanion-unsigned.ipa
+          files: ios-companion/easyMirror-unsigned.ipa

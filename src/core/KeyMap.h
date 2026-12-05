@@ -29,6 +29,14 @@ enum class MappingType {
     Macro,         // key press -> taps `steps` one after another
 };
 
+// When a mapping is live, like BlueStacks' shooting mode: in shooting mode the
+// mouse is locked and aims; in cursor mode it is a free pointer for menus.
+enum class MappingMode {
+    Always,
+    ShootingOnly,  // only while the mouse is locked (e.g. left click = fire, right click = scope)
+    CursorOnly,    // only while the mouse is free (e.g. hold right click = turn the camera)
+};
+
 struct MacroStep {
     NormPoint p;
     int holdMs = 40;   // finger-down time
@@ -45,7 +53,12 @@ struct Mapping {
     NormPoint origin{0.5f, 0.5f};              // SkillCast / MoveToCursor: your character on screen
     InputCode up = 0, down = 0, left = 0, right = 0;  // joystick keys
     float radius = 0.10f;                      // fraction of video height
-    float sensitivity = 1.0f;                  // MouseLook / FreeLook gain
+    float sensitivity = 1.0f;                  // MouseLook / FreeLook gain, horizontal (X)
+    float sensitivityY = 1.0f;                 // vertical (Y) gain
+    bool invertY = false;
+    bool hold = false;                         // MouseLook with `key`: active only while held (hold RMB to turn)
+    MappingMode mode = MappingMode::Always;
+    bool exitShooting = false;                 // pressing it leaves shooting mode (bag, map: menus need the cursor)
     int durationMs = 120;                      // Swipe duration
     int intervalMs = 80;                       // RepeatTap interval
     std::vector<MacroStep> steps;              // Macro
@@ -68,6 +81,20 @@ inline int priority(MappingType t) {
         case MappingType::MoveToCursor: return 0;
         default: return 1;
     }
+}
+
+inline const char* toString(MappingMode m) {
+    switch (m) {
+        case MappingMode::ShootingOnly: return "shooting";
+        case MappingMode::CursorOnly: return "cursor";
+        default: return "always";
+    }
+}
+
+inline MappingMode mappingModeFromString(const std::string& s) {
+    if (s == "shooting") return MappingMode::ShootingOnly;
+    if (s == "cursor") return MappingMode::CursorOnly;
+    return MappingMode::Always;
 }
 
 inline const char* toString(MappingType t) {

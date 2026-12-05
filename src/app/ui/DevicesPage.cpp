@@ -14,7 +14,7 @@ DevicesPage::DevicesPage(AppController* c, QWidget* parent) : QWidget(parent), c
     root->setContentsMargins(28, 24, 28, 24);
     root->setSpacing(14);
     root->addWidget(pageTitle(tr("Thiết bị")));
-    root->addWidget(mutedLabel(tr("PCM-iOS quản lý nhiều iPhone nhưng chỉ phản chiếu một thiết bị chính tại một thời điểm.")));
+    root->addWidget(mutedLabel(tr("easyMirror quản lý nhiều iPhone nhưng chỉ phản chiếu một thiết bị chính tại một thời điểm.")));
 
     table_ = new QTableWidget(0, 5);
     table_->setHorizontalHeaderLabels({tr("Tên"), tr("Model"), tr("iOS"), tr("Kết nối"), tr("Trạng thái")});
@@ -47,7 +47,7 @@ DevicesPage::DevicesPage(AppController* c, QWidget* parent) : QWidget(parent), c
     details_->setWordWrap(true);
     b->addWidget(details_);
     b->addWidget(mutedLabel(tr("Chỉ hiển thị thông tin Apple cho phép máy tính đã được tin cậy truy xuất. "
-                               "PCM-iOS không đọc số serial, IMEI, số điện thoại và không lưu thông tin thiết bị.")));
+                               "easyMirror không đọc số serial, IMEI, số điện thoại và không lưu thông tin thiết bị.")));
     root->addWidget(card);
     root->addStretch();
 
@@ -136,7 +136,7 @@ void DevicesPage::showDetails() {
     add(tr("Lỗi gần nhất"), d.lastError);
     html += "</table>";
     if (!d.iosVersion.isEmpty() && !d.meetsMinimumIos())
-        html += "<p>⚠ " + tr("PCM-iOS được thiết kế cho iOS 18 trở lên; phiên bản này chưa được kiểm thử.") + "</p>";
+        html += "<p>⚠ " + tr("easyMirror được thiết kế cho iOS 18 trở lên; phiên bản này chưa được kiểm thử.") + "</p>";
     details_->setText(html);
     pairBtn_->setEnabled(d.pair != PairState::Paired);
 }

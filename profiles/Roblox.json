@@ -29,7 +29,19 @@
       "x": 0.62,
       "y": 0.4,
       "radius": 0.2,
-      "sensitivity": 1.0
+      "sensitivity": 1.0,
+      "sensitivityY": 1.0
+    },
+    {
+      "type": "mouselook",
+      "label": "Xoay camera (giữ chuột phải)",
+      "holdKey": "Mouse2",
+      "mode": "cursor",
+      "x": 0.62,
+      "y": 0.4,
+      "radius": 0.2,
+      "sensitivity": 1.0,
+      "sensitivityY": 1.0
     },
     {
       "type": "zoom",
@@ -45,14 +57,16 @@
       "label": "Menu",
       "key": "Escape",
       "x": 0.03,
-      "y": 0.06
+      "y": 0.06,
+      "exitShooting": true
     },
     {
       "type": "tap",
       "label": "Trò chuyện",
       "key": "Slash",
       "x": 0.08,
-      "y": 0.06
+      "y": 0.06,
+      "exitShooting": true
     }
   ]
 }

@@ -1,6 +1,8 @@
 #include "AppSettings.h"
 
 #include <QDir>
+#include <QFile>
+#include <QFileInfo>
 #include <QSettings>
 #include <QStandardPaths>
 
@@ -11,6 +13,28 @@ namespace pcm {
 namespace {
 QString settingsPath() { return AppSettings::dataDir() + "/settings.ini"; }
 }  // namespace
+
+namespace {
+// Copies a folder tree without overwriting anything that already exists.
+void copyTree(const QString& from, const QString& to) {
+    QDir src(from);
+    QDir().mkpath(to);
+    for (const QFileInfo& fi : src.entryInfoList(QDir::Files | QDir::Dirs | QDir::NoDotAndDotDot)) {
+        const QString target = to + "/" + fi.fileName();
+        if (fi.isDir()) copyTree(fi.absoluteFilePath(), target);
+        else if (!QFile::exists(target)) QFile::copy(fi.absoluteFilePath(), target);
+    }
+}
+}  // namespace
+
+void AppSettings::migrateFromOldName() {
+    // The app was called PCM-iOS before 0.11: keep the user's settings and
+    // key-mapping profiles when the data folder name changes.
+    const QString d = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
+    const QString old = QDir(d).absoluteFilePath(QStringLiteral("../PCM-iOS"));
+    if (!QDir(old).exists() || QFile::exists(d + "/settings.ini")) return;
+    copyTree(old, d);
+}
 
 QString AppSettings::dataDir() {
     const QString d = QStandardPaths::writableLocation(QStandardPaths::AppDataLocation);
@@ -61,6 +85,7 @@ AppSettings AppSettings::load() {
     s.rightClick = q.value("rightClick", s.rightClick).toInt();
     s.hoverFollow = q.value("hoverFollow", s.hoverFollow).toBool();
     s.lookSensitivity = q.value("lookSensitivity", s.lookSensitivity).toDouble();
+    s.lookSensitivityY = q.value("lookSensitivityY", s.lookSensitivity).toDouble();
     s.wdaPort = q.value("wdaPort", s.wdaPort).toInt();
     s.activeProfile = q.value("activeProfile", s.activeProfile).toString();
     s.mappingEnabled = q.value("mappingEnabled", s.mappingEnabled).toBool();
@@ -112,6 +137,7 @@ void AppSettings::save() const {
     q.setValue("rightClick", rightClick);
     q.setValue("hoverFollow", hoverFollow);
     q.setValue("lookSensitivity", lookSensitivity);
+    q.setValue("lookSensitivityY", lookSensitivityY);
     q.setValue("wdaPort", wdaPort);
     q.setValue("activeProfile", activeProfile);
     q.setValue("mappingEnabled", mappingEnabled);

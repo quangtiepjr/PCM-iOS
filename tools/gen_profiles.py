@@ -17,8 +17,23 @@ import sys
 NOTE = "Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp."
 
 
-def tap(label, key, x, y):
-    return {"type": "tap", "label": label, "key": key, "x": x, "y": y}
+def tap(label, key, x, y, mode=None, exit_shooting=False):
+    m = {"type": "tap", "label": label, "key": key, "x": x, "y": y}
+    if mode:
+        m["mode"] = mode
+    if exit_shooting:
+        m["exitShooting"] = True
+    return m
+
+
+def shoot(label, key, x, y):
+    """Only in shooting mode (mouse locked), like BlueStacks' fire / scope buttons."""
+    return tap(label, key, x, y, mode="shooting")
+
+
+def menu(label, key, x, y):
+    """Opens a menu: also leaves shooting mode so the cursor is free."""
+    return tap(label, key, x, y, exit_shooting=True)
 
 
 def repeat(label, key, x, y, interval=90):
@@ -31,8 +46,15 @@ def joy(x, y, r=0.12, keys=("W", "S", "A", "D"), label="Di chuyển"):
             "x": x, "y": y, "radius": r}
 
 
-def look(x, y, r=0.18, sens=1.0, label="Ngắm / camera"):
-    return {"type": "mouselook", "label": label, "x": x, "y": y, "radius": r, "sensitivity": sens}
+def look(x, y, r=0.18, sens=1.0, sens_y=1.0, label="Ngắm / camera"):
+    return {"type": "mouselook", "label": label, "x": x, "y": y, "radius": r, "sensitivity": sens,
+            "sensitivityY": sens_y}
+
+
+def turn(x, y, r=0.18, sens=1.0, sens_y=1.0, key="Mouse2", label="Xoay camera (giữ chuột phải)"):
+    """Hold a key (right mouse) and move the mouse to turn the camera, outside shooting mode."""
+    return {"type": "mouselook", "label": label, "holdKey": key, "mode": "cursor", "x": x, "y": y, "radius": r,
+            "sensitivity": sens, "sensitivityY": sens_y}
 
 
 def freelook(key, x, y, r=0.12, label="Nhìn tự do"):
@@ -73,8 +95,9 @@ PROFILES = [
         joy(0.17, 0.70, 0.13),
         swipe("Khóa chạy nhanh", "LeftShift", 0.17, 0.70, 0.17, 0.36, 220),
         look(0.62, 0.42, 0.18),
-        tap("Bắn", "Mouse1", 0.86, 0.58),
-        tap("Ngắm scope", "Mouse2", 0.92, 0.42),
+        turn(0.62, 0.42, 0.18),
+        shoot("Bắn", "Mouse1", 0.86, 0.58),
+        shoot("Ngắm scope", "Mouse2", 0.92, 0.42),
         tap("Nhảy", "Space", 0.93, 0.72),
         tap("Ngồi", "C", 0.86, 0.90),
         tap("Nằm", "Z", 0.95, 0.90),
@@ -87,14 +110,15 @@ PROFILES = [
         tap("Súng 2", "2", 0.53, 0.89),
         tap("Lựu đạn", "G", 0.69, 0.89),
         tap("Hồi máu", "H", 0.36, 0.89),
-        tap("Ba lô", "Tab", 0.28, 0.93),
-        tap("Bản đồ", "M", 0.92, 0.14),
+        menu("Ba lô", "Tab", 0.28, 0.93),
+        menu("Bản đồ", "M", 0.92, 0.14),
     ], lock_key="F1"),
     profile("Free Fire", "Free Fire / Free Fire MAX", [
         joy(0.15, 0.68, 0.12),
         look(0.62, 0.40, 0.18),
-        tap("Bắn", "Mouse1", 0.86, 0.62),
-        tap("Ngắm scope", "Mouse2", 0.93, 0.48),
+        turn(0.62, 0.40, 0.18),
+        shoot("Bắn", "Mouse1", 0.86, 0.62),
+        shoot("Ngắm scope", "Mouse2", 0.93, 0.48),
         tap("Nhảy", "Space", 0.93, 0.74),
         tap("Ngồi", "C", 0.87, 0.88),
         tap("Nằm", "Z", 0.95, 0.86),
@@ -105,14 +129,15 @@ PROFILES = [
         tap("Súng 1", "1", 0.40, 0.91),
         tap("Súng 2", "2", 0.49, 0.91),
         tap("Nhặt đồ", "F", 0.66, 0.52),
-        tap("Ba lô", "Tab", 0.30, 0.07),
-        tap("Bản đồ", "M", 0.92, 0.13),
+        menu("Ba lô", "Tab", 0.30, 0.07),
+        menu("Bản đồ", "M", 0.92, 0.13),
     ], lock_key="F1"),
     profile("Call of Duty Mobile", "Call of Duty: Mobile", [
         joy(0.15, 0.70, 0.13),
         look(0.62, 0.42, 0.18),
-        tap("Bắn", "Mouse1", 0.86, 0.60),
-        tap("Ngắm (ADS)", "Mouse2", 0.94, 0.50),
+        turn(0.62, 0.42, 0.18),
+        shoot("Bắn", "Mouse1", 0.86, 0.60),
+        shoot("Ngắm (ADS)", "Mouse2", 0.94, 0.50),
         tap("Nhảy", "Space", 0.93, 0.74),
         tap("Ngồi / trượt", "C", 0.89, 0.90),
         tap("Nạp đạn", "R", 0.78, 0.86),
@@ -120,32 +145,35 @@ PROFILES = [
         tap("Chiến thuật", "T", 0.71, 0.66),
         tap("Đổi súng", "1", 0.53, 0.88),
         tap("Kỹ năng", "E", 0.40, 0.88),
-        tap("Bản đồ", "M", 0.10, 0.18),
+        menu("Bản đồ", "M", 0.10, 0.18),
     ], lock_key="F1"),
     profile("Minecraft", "Minecraft (Bedrock) — đặt Cài đặt > Cảm ứng > sơ đồ điều khiển \"Joystick\"", [
         joy(0.15, 0.72, 0.12),
         tap("Nhảy", "Space", 0.90, 0.76),
         tap("Ngồi (sneak)", "LeftShift", 0.90, 0.58),
         look(0.66, 0.40, 0.20),
-        tap("Đào / đánh (giữ)", "Mouse1", 0.50, 0.50),
-        tap("Đặt / dùng", "Mouse2", 0.50, 0.50),
+        turn(0.66, 0.40, 0.20),
+        shoot("Đào / đánh (giữ)", "Mouse1", 0.50, 0.50),
+        shoot("Đặt / dùng", "Mouse2", 0.50, 0.50),
         *[tap("Ô " + str(k), str(k), round(0.5 + (k - 5) * 0.046, 3), 0.94) for k in range(1, 10)],
-        tap("Túi đồ", "E", 0.73, 0.94),
-        tap("Trò chuyện", "T", 0.44, 0.05),
-        tap("Tạm dừng", "Escape", 0.50, 0.05),
+        menu("Túi đồ", "E", 0.73, 0.94),
+        menu("Trò chuyện", "T", 0.44, 0.05),
+        menu("Tạm dừng", "Escape", 0.50, 0.05),
     ], lock_key="F1"),
     profile("Roblox", "Roblox", [
         joy(0.15, 0.72, 0.12),
         tap("Nhảy", "Space", 0.89, 0.76),
         look(0.62, 0.40, 0.20),
+        turn(0.62, 0.40, 0.20),
         zoom(),
-        tap("Menu", "Escape", 0.03, 0.06),
-        tap("Trò chuyện", "Slash", 0.08, 0.06),
+        menu("Menu", "Escape", 0.03, 0.06),
+        menu("Trò chuyện", "Slash", 0.08, 0.06),
     ], lock_key="F1"),
     profile("Genshin Impact", "Genshin Impact", [
         joy(0.15, 0.72, 0.12),
         look(0.62, 0.40, 0.20),
-        tap("Đánh thường", "Mouse1", 0.89, 0.80),
+        turn(0.62, 0.40, 0.20),
+        shoot("Đánh thường", "Mouse1", 0.89, 0.80),
         tap("Kỹ năng nguyên tố", "E", 0.80, 0.87),
         tap("Nộ (Burst)", "Q", 0.72, 0.80),
         tap("Nhảy", "Space", 0.93, 0.64),
@@ -155,9 +183,9 @@ PROFILES = [
         tap("Nhân vật 3", "3", 0.93, 0.42),
         tap("Nhân vật 4", "4", 0.93, 0.51),
         tap("Nhặt / tương tác", "F", 0.68, 0.55),
-        tap("Bản đồ", "M", 0.10, 0.15),
-        tap("Túi đồ", "B", 0.80, 0.06),
-        tap("Menu Paimon", "Escape", 0.04, 0.06),
+        menu("Bản đồ", "M", 0.10, 0.15),
+        menu("Túi đồ", "B", 0.80, 0.06),
+        menu("Menu Paimon", "Escape", 0.04, 0.06),
     ], lock_key="F1"),
     profile("Lien Quan Mobile", "Liên Quân Mobile (Arena of Valor)", [
         joy(0.17, 0.72, 0.13),
@@ -263,8 +291,9 @@ PROFILES = [
     profile("FPS mau", "Mẫu chung cho game bắn súng (chỉnh lại theo game)", [
         joy(0.15, 0.70, 0.11),
         look(0.66, 0.42, 0.16),
-        tap("Bắn", "Mouse1", 0.86, 0.62),
-        tap("Ngắm", "Mouse2", 0.93, 0.45),
+        turn(0.66, 0.42, 0.16),
+        shoot("Bắn", "Mouse1", 0.86, 0.62),
+        shoot("Ngắm", "Mouse2", 0.93, 0.45),
         tap("Nhảy", "Space", 0.92, 0.80),
         tap("Ngồi", "C", 0.82, 0.88),
         tap("Nạp đạn", "R", 0.74, 0.90),
@@ -292,7 +321,7 @@ def main(out_dir):
             p["app"] = p["app"].split(" — ")[0]
         keys = []
         for m in p["mappings"]:
-            for k in ("key", "key2", "up", "down", "left", "right"):
+            for k in ("key", "key2", "holdKey", "up", "down", "left", "right"):
                 if k in m:
                     keys.append(m[k])
             for c in ("x", "y", "x2", "y2", "ox", "oy"):

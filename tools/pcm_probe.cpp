@@ -2,7 +2,7 @@
 //
 //   pcm_probe <host> <port> [seconds] [dump.h264]
 //
-// Connects like PCM-iOS does, prints Hello/VideoConfig, measures frame rate,
+// Connects like easyMirror does, prints Hello/VideoConfig, measures frame rate,
 // bitrate and clock-sync RTT, validates every access unit (Annex-B parse,
 // keyframe flag vs. actual IDR) and optionally dumps the elementary stream so
 // it can be checked with `ffprobe dump.h264`. Used in CI against

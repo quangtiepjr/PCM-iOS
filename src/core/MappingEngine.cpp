@@ -53,6 +53,34 @@ void MappingEngine::setEnabled(bool on) {
     enabled_ = on;
 }
 
+bool MappingEngine::modeAllows(const Mapping& m) const {
+    switch (m.mode) {
+        case MappingMode::ShootingOnly: return mouseLocked_;
+        case MappingMode::CursorOnly: return !mouseLocked_;
+        default: return true;
+    }
+}
+
+int MappingEngine::activeLook() const {
+    for (int i = 0; i < static_cast<int>(profile_.mappings.size()); ++i) {
+        const Mapping& m = profile_.mappings[static_cast<size_t>(i)];
+        if (m.type != MappingType::MouseLook || !modeAllows(m)) continue;
+        auto t = lookToggled_.find(i);
+        const bool toggled = t != lookToggled_.end() && t->second;
+        if ((m.key == 0 && mouseLocked_) || (m.key != 0 && toggled)) return i;
+    }
+    return -1;
+}
+
+bool MappingEngine::holdLookActive() const {
+    for (const auto& kv : lookToggled_) {
+        if (!kv.second || kv.first >= static_cast<int>(profile_.mappings.size())) continue;
+        const Mapping& m = profile_.mappings[static_cast<size_t>(kv.first)];
+        if (m.type == MappingType::MouseLook && m.hold) return true;
+    }
+    return false;
+}
+
 const Mapping& MappingEngine::mappingOf(int owner) const {
     const int i = owner >= kSecondFinger ? owner - kSecondFinger : owner;
     return profile_.mappings[static_cast<size_t>(i)];
@@ -255,9 +283,28 @@ bool MappingEngine::onKey(InputCode code, bool down, int64_t nowUs) {
     if (down) pressed_.insert(code);
     else pressed_.erase(code);
 
+    // Which mappings see this event: on press, those allowed in the current
+    // mode (shooting / cursor); repeat and release go to the same ones, so a
+    // key is never released by a different mapping than the one it pressed.
+    std::vector<int> owners;
+    if (down && !autoRepeat) {
+        for (int i = 0; i < static_cast<int>(profile_.mappings.size()); ++i)
+            if (modeAllows(profile_.mappings[static_cast<size_t>(i)])) owners.push_back(i);
+        downOwners_[code] = owners;
+    } else {
+        auto it = downOwners_.find(code);
+        if (it == downOwners_.end()) return false;  // pressed before the profile / mode was set
+        owners = it->second;
+        if (!down) downOwners_.erase(it);
+    }
+
     bool consumed = false;
-    for (int i = 0; i < static_cast<int>(profile_.mappings.size()); ++i) {
+    for (const int i : owners) {
+        if (i >= static_cast<int>(profile_.mappings.size())) continue;
         const Mapping& m = profile_.mappings[static_cast<size_t>(i)];
+        const bool mine = m.key == code || m.key2 == code || (m.type == MappingType::Joystick &&
+                          (code == m.up || code == m.down || code == m.left || code == m.right));
+        if (mine && down && !autoRepeat && m.exitShooting && mouseLocked_) unlockRequested_ = true;
         switch (m.type) {
             case MappingType::Tap:
                 if (m.key != code) break;
@@ -311,7 +358,19 @@ bool MappingEngine::onKey(InputCode code, bool down, int64_t nowUs) {
             case MappingType::MouseLook:
                 if (m.key == 0 || m.key != code) break;
                 consumed = true;
-                if (!down || autoRepeat) break;
+                if (autoRepeat) break;
+                if (m.hold) {  // e.g. hold right mouse to turn the camera
+                    lookToggled_[i] = down;
+                    if (!down) {
+                        if (slotOf(i) >= 0) {
+                            emitTouch(TouchPhase::Up, slotOf(i), fingerPos_[i]);
+                            releaseSlot(i);
+                        }
+                        if (suspended_ == i) suspended_ = -1;
+                    }
+                    break;
+                }
+                if (!down) break;
                 lookToggled_[i] = !lookToggled_[i];
                 if (!lookToggled_[i]) {
                     if (slotOf(i) >= 0) {
@@ -358,6 +417,7 @@ bool MappingEngine::onKey(InputCode code, bool down, int64_t nowUs) {
                 break;
         }
     }
+    if (down && !autoRepeat && !consumed) downOwners_.erase(code);  // its release is not ours either
     return consumed;
 }
 
@@ -389,45 +449,43 @@ bool MappingEngine::onMouseRelative(int dx, int dy, int64_t /*nowUs*/) {
     if (!enabled_ || (dx == 0 && dy == 0)) return false;
     if (freeLook_ >= 0) {  // holding free look: the mouse looks around instead of aiming
         const Mapping& fl = profile_.mappings[static_cast<size_t>(freeLook_)];
-        const float g = kLookBaseGain * (fl.sensitivity > 0.f ? fl.sensitivity : 1.f);
-        moveFreeLook(static_cast<float>(dx) * g, static_cast<float>(dy) * g);
+        const float gx = kLookBaseGain * (fl.sensitivity > 0.f ? fl.sensitivity : 1.f);
+        const float gy = kLookBaseGain * (fl.sensitivityY > 0.f ? fl.sensitivityY : 1.f) * (fl.invertY ? -1.f : 1.f);
+        moveFreeLook(static_cast<float>(dx) * gx, static_cast<float>(dy) * gy);
         return true;
     }
-    int idx = -1;
-    for (int i = 0; i < static_cast<int>(profile_.mappings.size()); ++i) {
-        const Mapping& m = profile_.mappings[static_cast<size_t>(i)];
-        if (m.type != MappingType::MouseLook) continue;
-        const bool active = (m.key == 0 && mouseLocked_) || (m.key != 0 && lookToggled_[i]);
-        if (active) {
-            idx = i;
-            break;
-        }
-    }
+    const int idx = activeLook();
     if (idx < 0) return false;
-
     const Mapping& m = profile_.mappings[static_cast<size_t>(idx)];
-    const float g = kLookBaseGain * (m.sensitivity > 0.f ? m.sensitivity : 1.f);
+    const float gx = kLookBaseGain * (m.sensitivity > 0.f ? m.sensitivity : 1.f);
+    const float gy = kLookBaseGain * (m.sensitivityY > 0.f ? m.sensitivityY : 1.f) * (m.invertY ? -1.f : 1.f);
+    moveLook(idx, static_cast<float>(dx) * gx, static_cast<float>(dy) * gy);
+    return true;
+}
+
+void MappingEngine::moveLook(int idx, float dxH, float dyH) {
+    const Mapping& m = profile_.mappings[static_cast<size_t>(idx)];
     int s = slotOf(idx);
     if (s < 0) {
         s = acquireSlot(idx);
-        if (s < 0) return true;
+        if (s < 0) return;
         emitTouch(TouchPhase::Down, s, m.point);
         fingerPos_[idx] = m.point;
     }
-    NormPoint pos = offsetPoint(fingerPos_[idx], static_cast<float>(dx) * g, static_cast<float>(dy) * g);
+    NormPoint pos = offsetPoint(fingerPos_[idx], dxH, dyH);
     const float ddx = (pos.x - m.point.x) * aspect_;
     const float ddy = pos.y - m.point.y;
     const bool atEdge = pos.x <= kEdgeMargin || pos.x >= 1.f - kEdgeMargin || pos.y <= kEdgeMargin ||
                         pos.y >= 1.f - kEdgeMargin;
     if (std::sqrt(ddx * ddx + ddy * ddy) > m.radius || atEdge) {
-        // Lift and put the finger back on the anchor: the game sees a new drag.
+        // Lift and put the finger back on the anchor: the game sees a new drag,
+        // so turning never runs out of room.
         emitTouch(TouchPhase::Up, s, fingerPos_[idx]);
         emitTouch(TouchPhase::Down, s, m.point);
-        pos = offsetPoint(m.point, static_cast<float>(dx) * g, static_cast<float>(dy) * g);
+        pos = offsetPoint(m.point, dxH, dyH);
     }
     emitTouch(TouchPhase::Move, s, pos);
     fingerPos_[idx] = pos;
-    return true;
 }
 
 bool MappingEngine::onPointer(NormPoint p) {
@@ -444,11 +502,22 @@ bool MappingEngine::onPointer(NormPoint p) {
             used = true;
         }
     }
-    if (freeLook_ >= 0 && had && !mouseLocked_) {
+    if (!had || mouseLocked_) return used;
+    const float dxH = (p.x - prev.x) * aspect_, dyH = p.y - prev.y;
+    if (freeLook_ >= 0) {
         const Mapping& fl = profile_.mappings[static_cast<size_t>(freeLook_)];
-        const float sens = fl.sensitivity > 0.f ? fl.sensitivity : 1.f;
-        moveFreeLook((p.x - prev.x) * aspect_ * sens, (p.y - prev.y) * sens);
-        used = true;
+        moveFreeLook(dxH * (fl.sensitivity > 0.f ? fl.sensitivity : 1.f),
+                     dyH * (fl.sensitivityY > 0.f ? fl.sensitivityY : 1.f) * (fl.invertY ? -1.f : 1.f));
+        return true;
+    }
+    if (holdLookActive()) {  // cursor not captured: turn by the cursor's own movement
+        const int idx = activeLook();
+        if (idx >= 0) {
+            const Mapping& m = profile_.mappings[static_cast<size_t>(idx)];
+            moveLook(idx, dxH * (m.sensitivity > 0.f ? m.sensitivity : 1.f),
+                     dyH * (m.sensitivityY > 0.f ? m.sensitivityY : 1.f) * (m.invertY ? -1.f : 1.f));
+        }
+        return true;
     }
     return used;
 }
@@ -494,7 +563,11 @@ void MappingEngine::releaseAll() {
     scheduled_.clear();
     repeating_.clear();
     pressed_.clear();
+    downOwners_.clear();
     held_.clear();
+    for (auto& kv : lookToggled_)
+        if (kv.first < static_cast<int>(profile_.mappings.size()) && profile_.mappings[static_cast<size_t>(kv.first)].hold)
+            kv.second = false;
     freeLook_ = -1;
     suspended_ = -1;
 }

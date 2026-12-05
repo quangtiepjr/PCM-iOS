@@ -1,4 +1,6 @@
 #include <QApplication>
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFileDialog>
 #include <QFontMetricsF>
 #include <QFormLayout>
@@ -9,16 +11,20 @@
 #include <QLineF>
 #include <QMenu>
 #include <QMessageBox>
+#include <QMimeData>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
 #include <QRegularExpression>
 #include <QSplitter>
+#include <QTimer>
 #include <QToolButton>
+#include <QUrl>
 
 #include <algorithm>
 
 #include "AppController.h"
+#include "mapping/EmulatorImport.h"
 #include "Pages.h"
 #include "Theme.h"
 #include "Widgets.h"
@@ -294,10 +300,11 @@ private:
 };
 
 KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(parent), c_(c) {
+    setAcceptDrops(true);  // drop a BlueStacks / LDPlayer / QtScrcpy key map to import it
     auto* root = new QVBoxLayout(this);
     root->setContentsMargins(28, 24, 28, 18);
     root->setSpacing(12);
-    root->addWidget(pageTitle(tr("Key Mapping")));
+    root->addWidget(pageHeader(tr("Key Mapping"), &saved_));
     root->addWidget(mutedLabel(tr(
         "Gán phím/chuột PC thành thao tác chạm, giống trình giả lập. Chọn profile của game, bấm \"Kích hoạt\", rồi "
         "chỉnh vị trí cho khớp màn hình của bạn: \"Lấy khung hình\" → kéo các nút. Bluetooth chỉ có 1 ngón: nút hành "
@@ -411,7 +418,24 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     sens_ = new QDoubleSpinBox;
     sens_->setRange(0.1, 10);
     sens_->setSingleStep(0.1);
-    form_->addRow(tr("Độ nhạy"), sens_);
+    form_->addRow(tr("Độ nhạy X (ngang)"), sens_);
+    sensY_ = new QDoubleSpinBox;
+    sensY_->setRange(0.1, 10);
+    sensY_->setSingleStep(0.1);
+    form_->addRow(tr("Độ nhạy Y (dọc)"), sensY_);
+    invertY_ = new QCheckBox(tr("Đảo trục Y"));
+    form_->addRow(QString(), invertY_);
+    hold_ = new QCheckBox(tr("Chỉ khi giữ phím (vd. giữ chuột phải để xoay)"));
+    form_->addRow(QString(), hold_);
+    mode_ = new QComboBox;
+    mode_->addItem(tr("Luôn hoạt động"));
+    mode_->addItem(tr("Chỉ ở chế độ bắn (chuột bị khóa)"));
+    mode_->addItem(tr("Chỉ ở chế độ con trỏ (chuột tự do)"));
+    mode_->setToolTip(tr("Như BlueStacks: ở chế độ bắn chuột trái = bắn; ở chế độ con trỏ chuột trái = chạm bình "
+                         "thường lên màn hình."));
+    form_->addRow(tr("Hoạt động khi"), mode_);
+    exitShooting_ = new QCheckBox(tr("Nhấn phím này thì thoát chế độ bắn (ba lô, bản đồ…)"));
+    form_->addRow(QString(), exitShooting_);
     duration_ = new QSpinBox;
     duration_->setRange(16, 2000);
     duration_->setSuffix(" ms");
@@ -433,9 +457,7 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     hint_ = mutedLabel({});
     hint_->setWordWrap(true);
     form_->addRow(hint_);
-    auto* save = new QPushButton(tr("Lưu profile"));
-    save->setObjectName("primary");
-    form_->addRow(save);
+    form_->addRow(mutedLabel(tr("Mọi thay đổi được lưu tự động.")));
     split->addWidget(right);
     split->setStretchFactor(1, 1);
     root->addWidget(split, 1);
@@ -445,13 +467,20 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     connect(list_, &QListWidget::currentTextChanged, this, &KeyMappingPage::loadProfile);
     connect(canvas_, &MapCanvas::selected, this, &KeyMappingPage::selectMapping);
     connect(canvas_, &MapCanvas::addRequested, this, [this](control::NormPoint p) { addMapping(MappingType::Tap, p); });
-    connect(canvas_, &MapCanvas::stepAdded, this, [this](int) { syncEditorFromMapping(); });
-    connect(canvas_, &MapCanvas::pickDone, this, [this] { syncEditorFromMapping(); });
+    connect(canvas_, &MapCanvas::stepAdded, this, [this](int) {
+        syncEditorFromMapping();
+        scheduleSave();
+    });
+    connect(canvas_, &MapCanvas::pickDone, this, [this] {
+        syncEditorFromMapping();
+        scheduleSave();
+    });
     connect(delMap, &QPushButton::clicked, this, [this] {
         if (selected_ < 0 || selected_ >= static_cast<int>(profile_.mappings.size())) return;
         profile_.mappings.erase(profile_.mappings.begin() + selected_);
         selectMapping(-1);
         canvas_->update();
+        scheduleSave();
     });
     connect(pickEnd_, &QPushButton::clicked, this, [this] { canvas_->setPick(MapCanvas::Pick::SwipeEnd); });
     connect(pickOrigin_, &QPushButton::clicked, this, [this] { canvas_->setPick(MapCanvas::Pick::Origin); });
@@ -494,11 +523,25 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     connect(landscape_, &QCheckBox::toggled, this, &KeyMappingPage::syncMappingFromEditor);
     for (auto* k : {key_, key2_, up_, down_, left_, right_, lockKey_})
         connect(k, &KeyCaptureButton::captured, this, &KeyMappingPage::syncMappingFromEditor);
-    for (auto* s : {radius_, sens_})
+    for (auto* cb : {invertY_, hold_, exitShooting_})
+        connect(cb, &QCheckBox::toggled, this, &KeyMappingPage::syncMappingFromEditor);
+    connect(mode_, &QComboBox::currentIndexChanged, this, &KeyMappingPage::syncMappingFromEditor);
+    for (auto* s : {radius_, sens_, sensY_})
         connect(s, &QDoubleSpinBox::valueChanged, this, &KeyMappingPage::syncMappingFromEditor);
     for (auto* s : {duration_, interval_})
         connect(s, &QSpinBox::valueChanged, this, &KeyMappingPage::syncMappingFromEditor);
-    connect(save, &QPushButton::clicked, this, &KeyMappingPage::saveProfile);
+    // No save button: edits are written shortly after they happen.
+    saveTimer_ = new QTimer(this);
+    saveTimer_->setSingleShot(true);
+    saveTimer_->setInterval(600);
+    connect(saveTimer_, &QTimer::timeout, this, [this] {
+        saveProfile();
+        if (saved_) {
+            saved_->setText(tr("✓ Đã lưu"));
+            QTimer::singleShot(1800, saved_, [l = saved_] { l->clear(); });
+        }
+    });
+    connect(canvas_, &MapCanvas::moved, this, [this](int) { scheduleSave(); });
 
     connect(bNew, &QPushButton::clicked, this, [this] {
         const QString name = QInputDialog::getText(this, tr("Profile mới"), tr("Tên profile (thường là tên game):"));
@@ -527,13 +570,9 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
         profile_ = {};
         refreshList();
     });
-    connect(bImp, &QPushButton::clicked, this, [this] {
-        const QString path = QFileDialog::getOpenFileName(this, tr("Nhập profile"), {}, "Key map (*.json)");
-        if (path.isEmpty()) return;
-        QString err;
-        if (!c_->keymaps().importFile(path, &err)) QMessageBox::warning(this, tr("Nhập profile"), err);
-        refreshList();
-    });
+    bImp->setToolTip(tr("Nhập cấu hình phím của BlueStacks (.cfg), LDPlayer (.kmp), QtScrcpy hoặc easyMirror (.json). "
+                        "Có thể kéo thả tệp vào trang này."));
+    connect(bImp, &QPushButton::clicked, this, [this] { importProfile(); });
     connect(bExp, &QPushButton::clicked, this, [this] {
         if (profile_.name.empty()) return;
         const QString path = QFileDialog::getSaveFileName(this, tr("Xuất profile"),
@@ -545,6 +584,7 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
                                   tr("Chép lại các profile game có sẵn? Profile mẫu bạn đã sửa sẽ bị ghi đè; profile "
                                      "bạn tự tạo với tên khác vẫn giữ nguyên.")) != QMessageBox::Yes)
             return;
+        if (saveTimer_->isActive()) saveProfile();  // write pending edits first, then restore over them
         c_->keymaps().installSamples(c_->keymaps().samplesDir(), true);
         refreshList();
         c_->reloadActiveProfile();
@@ -612,6 +652,109 @@ void KeyMappingPage::addMapping(MappingType t, control::NormPoint p) {
     profile_.mappings.push_back(m);
     canvas_->update();
     selectMapping(static_cast<int>(profile_.mappings.size()) - 1);
+    scheduleSave();
+}
+
+double KeyMappingPage::targetAspect() const {
+    if (auto* r = c_->video() ? c_->video()->renderer() : nullptr) {
+        const RenderStats st = r->stats();
+        if (st.videoWidth > 0 && st.videoHeight > 0)
+            return static_cast<double>(std::max(st.videoWidth, st.videoHeight)) / std::min(st.videoWidth, st.videoHeight);
+    }
+    return 19.5 / 9.0;  // modern iPhones; older 16:9 models need no remapping anyway
+}
+
+void KeyMappingPage::dragEnterEvent(QDragEnterEvent* e) {
+    if (e->mimeData()->hasUrls() && e->mimeData()->urls().size() == 1 && e->mimeData()->urls().first().isLocalFile())
+        e->acceptProposedAction();
+}
+
+void KeyMappingPage::dropEvent(QDropEvent* e) {
+    const QString path = e->mimeData()->urls().first().toLocalFile();
+    e->acceptProposedAction();
+    // Leave the drop handler before showing dialogs.
+    QMetaObject::invokeMethod(this, [this, path] { importProfile(path); }, Qt::QueuedConnection);
+}
+
+void KeyMappingPage::importProfile(QString path) {
+    const QString title = tr("Nhập cấu hình phím");
+    if (saveTimer_ && saveTimer_->isActive()) saveProfile();  // pending edits must not overwrite the import
+    if (path.isEmpty())
+        path = QFileDialog::getOpenFileName(
+            this, title, {},
+            tr("Cấu hình phím (*.cfg *.kmp *.json);;BlueStacks (*.cfg);;LDPlayer (*.kmp);;QtScrcpy / easyMirror (*.json);;"
+               "Tất cả tệp (*)"));
+    if (path.isEmpty()) return;
+
+    const importer::Result r = importer::importFile(path, targetAspect());
+    mapping::Profile p;
+    QString summary;
+    if (r.schemes.isEmpty()) {
+        // Not an emulator file: maybe an easyMirror profile.
+        QString err;
+        auto own = c_->keymaps().importFile(path, &err);
+        if (!own) {
+            QMessageBox::warning(this, title, r.error.isEmpty() ? err : r.error);
+            return;
+        }
+        p = *own;
+        summary = tr("Đã nhập profile easyMirror \"%1\".").arg(QString::fromStdString(p.name));
+    } else {
+        int idx = std::clamp(r.selected, 0, static_cast<int>(r.schemes.size()) - 1);
+        if (r.schemes.size() > 1) {
+            QStringList items;
+            for (const auto& s : r.schemes)
+                items << tr("%1 (%2 điều khiển)").arg(QString::fromStdString(s.profile.name)).arg(s.converted);
+            bool ok = false;
+            const QString pick = QInputDialog::getItem(this, title,
+                                                       tr("Tệp %1 có nhiều bộ phím (control scheme). Chọn bộ muốn dùng:")
+                                                           .arg(r.format),
+                                                       items, idx, false, &ok);
+            if (!ok) return;
+            idx = static_cast<int>(items.indexOf(pick));
+            if (idx < 0) return;
+        }
+        const importer::Scheme& s = r.schemes[idx];
+        if (s.converted == 0) {
+            QMessageBox::warning(this, title,
+                                 tr("Không chuyển được điều khiển nào từ tệp %1 này.\nBỏ qua: %2")
+                                     .arg(r.format, s.skipped.join(", ")));
+            return;
+        }
+        p = s.profile;
+        QString name = QString::fromStdString(p.name);
+        if (c_->keymaps().names().contains(name)) {
+            const auto answer = QMessageBox::question(
+                this, title, tr("Đã có profile \"%1\". Ghi đè?\n(Chọn No để lưu thành bản mới.)").arg(name),
+                QMessageBox::Yes | QMessageBox::No | QMessageBox::Cancel, QMessageBox::No);
+            if (answer == QMessageBox::Cancel) return;
+            if (answer == QMessageBox::No) {
+                const QString base = name;
+                for (int n = 2; c_->keymaps().names().contains(name); ++n) name = QStringLiteral("%1 (%2)").arg(base).arg(n);
+                p.name = name.toStdString();
+            }
+        }
+        QString err;
+        if (!c_->keymaps().save(p, &err)) {
+            QMessageBox::warning(this, title, err);
+            return;
+        }
+        summary = tr("Đã nhập %1 điều khiển từ %2 vào profile \"%3\".").arg(s.converted).arg(r.format, name);
+        if (!s.skipped.isEmpty()) summary += "\n\n" + tr("Bỏ qua (iOS/easyMirror không hỗ trợ): %1").arg(s.skipped.join("; "));
+        summary += "\n\n" + tr("Vị trí nút đã được đổi từ màn 16:9 của giả lập sang màn iPhone. Nếu lệch, bấm \"Lấy "
+                                "khung hình\" khi đang mở game rồi kéo nút cho khớp.");
+    }
+
+    // Import and play: activate it and turn Key Mapping on.
+    const QString name = QString::fromStdString(p.name);
+    refreshList();
+    auto items = list_->findItems(name, Qt::MatchExactly);
+    if (!items.isEmpty()) list_->setCurrentItem(items.first());
+    c_->activateProfile(name);
+    if (!c_->settings().mappingEnabled) c_->setMappingEnabled(true);
+    QString lock;
+    if (p.lockKey) lock = tr(" Phím vào/thoát chế độ bắn: %1.").arg(QString::fromStdString(hid::name(p.lockKey)));
+    QMessageBox::information(this, title, summary + "\n\n" + tr("Đã kích hoạt và bật Key Mapping — vào game chơi luôn.") + lock);
 }
 
 void KeyMappingPage::refreshList() {
@@ -627,6 +770,7 @@ void KeyMappingPage::refreshList() {
 
 void KeyMappingPage::loadProfile(const QString& name) {
     if (name.isEmpty()) return;
+    if (saveTimer_ && saveTimer_->isActive()) saveProfile();  // keep edits of the profile we leave
     if (auto p = c_->keymaps().load(name)) {
         profile_ = *p;
         loading_ = true;
@@ -640,7 +784,12 @@ void KeyMappingPage::loadProfile(const QString& name) {
     }
 }
 
+void KeyMappingPage::scheduleSave() {
+    if (!profile_.name.empty() && saveTimer_) saveTimer_->start();
+}
+
 void KeyMappingPage::saveProfile() {
+    if (saveTimer_) saveTimer_->stop();
     if (profile_.name.empty()) return;
     QString err;
     if (!c_->keymaps().save(profile_, &err)) QMessageBox::warning(this, tr("Lưu profile"), err);
@@ -686,6 +835,9 @@ void KeyMappingPage::updateFieldVisibility(MappingType t) {
     for (auto* k : {up_, down_, left_, right_}) form_->setRowVisible(k, joy);
     form_->setRowVisible(radius_, hasRadius);
     form_->setRowVisible(sens_, hasSens);
+    form_->setRowVisible(sensY_, hasSens);
+    form_->setRowVisible(invertY_, hasSens);
+    form_->setRowVisible(hold_, t == MappingType::MouseLook);
     form_->setRowVisible(duration_, t == MappingType::Swipe);
     form_->setRowVisible(interval_, t == MappingType::RepeatTap);
     form_->setRowVisible(steps_, t == MappingType::Macro);
@@ -699,7 +851,8 @@ void KeyMappingPage::updateFieldVisibility(MappingType t) {
 void KeyMappingPage::syncEditorFromMapping() {
     const bool has = selected_ >= 0 && selected_ < static_cast<int>(profile_.mappings.size());
     for (QWidget* w : std::initializer_list<QWidget*>{type_, label_, key_, key2_, up_, down_, left_, right_, radius_,
-                                                       sens_, duration_, interval_, steps_, pickEnd_, pickOrigin_,
+                                                       sens_, sensY_, invertY_, hold_, mode_, exitShooting_,
+                                                       duration_, interval_, steps_, pickEnd_, pickOrigin_,
                                                        recordMacro_})
         w->setEnabled(has);
     if (!has) {
@@ -720,6 +873,11 @@ void KeyMappingPage::syncEditorFromMapping() {
     right_->setCode(m.right);
     radius_->setValue(m.radius);
     sens_->setValue(m.sensitivity);
+    sensY_->setValue(m.sensitivityY);
+    invertY_->setChecked(m.invertY);
+    hold_->setChecked(m.hold);
+    mode_->setCurrentIndex(static_cast<int>(m.mode));
+    exitShooting_->setChecked(m.exitShooting);
     duration_->setValue(m.durationMs);
     interval_->setValue(m.intervalMs);
     steps_->setText(stepsText(m));
@@ -729,6 +887,7 @@ void KeyMappingPage::syncEditorFromMapping() {
 
 void KeyMappingPage::syncMappingFromEditor() {
     if (loading_) return;
+    scheduleSave();
     profile_.appHint = appHint_->text().toStdString();
     profile_.landscape = landscape_->isChecked();
     profile_.lockKey = lockKey_->code();
@@ -749,6 +908,11 @@ void KeyMappingPage::syncMappingFromEditor() {
     m.right = right_->code();
     m.radius = static_cast<float>(radius_->value());
     m.sensitivity = static_cast<float>(sens_->value());
+    m.sensitivityY = static_cast<float>(sensY_->value());
+    m.invertY = invertY_->isChecked();
+    m.hold = hold_->isChecked();
+    m.mode = static_cast<mapping::MappingMode>(std::clamp(mode_->currentIndex(), 0, 2));
+    m.exitShooting = exitShooting_->isChecked();
     m.durationMs = duration_->value();
     m.intervalMs = interval_->value();
     if (m.type == MappingType::Macro && !(canvas_->pick() == MapCanvas::Pick::MacroStep)) parseSteps(steps_->text(), m);

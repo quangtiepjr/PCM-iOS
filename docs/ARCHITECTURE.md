@@ -13,7 +13,7 @@ flowchart LR
   subgraph USB[Cáp USB]
     MUX[usbmux]
   end
-  subgraph PC[Windows — PCM-iOS.exe]
+  subgraph PC[Windows — easyMirror.exe]
     DM[Device Detection<br/>+ iOS Communication] --- MUX
     SS[Video Streaming<br/>StreamSession] --- MUX
     SS --> Q[(FrameQueue)]

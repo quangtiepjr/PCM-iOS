@@ -25,13 +25,20 @@ enum class Glyph : ushort {
     Back = 0xE72B,
     Apps = 0xE71D,
     Info = 0xE946,
+    Tag = 0xE8EC,
 };
 
-// "system" | "light" | "dark"
+// "system" | "light" | "dark" | "glass" | "glass-dark"
 void applyTheme(const QString& name);
 bool isDark();
+// Liquid Glass: translucent sidebar, cards and pill buttons over a soft colour
+// backdrop (ui::Backdrop). Popups and dialogs stay opaque.
+bool isGlass();
 QColor accent();
+QColor textColor();
 // Icon drawn from Segoe Fluent Icons (Windows 11) / Segoe MDL2 Assets (Windows 10).
 QIcon glyphIcon(Glyph g, const QColor& color = QColor());
+// Checkable tool buttons: normal glyph when off, white glyph (on the accent fill) when on.
+QIcon glyphToggleIcon(Glyph g);
 
 }  // namespace pcm::ui

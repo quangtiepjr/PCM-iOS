@@ -1,4 +1,6 @@
 #include <QAbstractButton>
+#include <QFrame>
+#include <QStyle>
 #include <QHBoxLayout>
 #include <QShowEvent>
 #include <QToolButton>
@@ -12,13 +14,11 @@
 namespace pcm::ui {
 
 namespace {
-QToolButton* tool(Glyph g, const QString& tip, QWidget* parent) {
-    auto* b = new QToolButton(parent);
-    b->setIcon(glyphIcon(g));
-    b->setIconSize(QSize(18, 18));
-    b->setToolTip(tip);
-    b->setAutoRaise(true);
-    return b;
+QString tip(const QString& name, const QString& keys, const QString& what) {
+    QString t = QStringLiteral("<b>%1</b>").arg(name.toHtmlEscaped());
+    if (!keys.isEmpty()) t += QStringLiteral(" &nbsp;<span style='color:gray'>%1</span>").arg(keys.toHtmlEscaped());
+    if (!what.isEmpty()) t += QStringLiteral("<br>%1").arg(what.toHtmlEscaped());
+    return t;
 }
 }  // namespace
 
@@ -28,58 +28,88 @@ MirrorPage::MirrorPage(AppController* c, QWidget* parent) : QWidget(parent), c_(
     root->setSpacing(0);
 
     strip_ = new QWidget;
-    strip_->setObjectName("sidebar");
+    strip_->setObjectName("mirrorBar");
     auto* s = new QHBoxLayout(strip_);
-    s->setContentsMargins(10, 6, 10, 6);
-    s->setSpacing(6);
+    s->setContentsMargins(10, 5, 10, 5);
+    s->setSpacing(4);
 
-    startBtn_ = new QPushButton(tr("Bắt đầu"));
+    // Icon-only toolbar: hover a button to see what it does and its shortcut.
+    auto tool = [this](Glyph g, const QString& tooltip, bool checkable = false) {
+        auto* b = new QToolButton(strip_);
+        b->setIconSize(QSize(18, 18));
+        b->setToolTip(tooltip);
+        b->setCheckable(checkable);
+        b->setAutoRaise(true);
+        icons_.append(qMakePair(b, static_cast<int>(g)));
+        return b;
+    };
+    auto separator = [this, s] {
+        auto* line = new QFrame(strip_);
+        line->setObjectName("barSep");
+        line->setFixedSize(1, 20);
+        s->addSpacing(4);
+        s->addWidget(line, 0, Qt::AlignVCenter);
+        s->addSpacing(4);
+    };
+
+    startBtn_ = new QToolButton(strip_);
     startBtn_->setObjectName("primary");
-    connect(startBtn_, &QPushButton::clicked, c_, &AppController::toggleMirroring);
+    startBtn_->setIconSize(QSize(18, 18));
+    startBtn_->setToolTip(tip(tr("Bắt đầu phản chiếu"), {}, tr("Nhận hình từ app easyMirror trên iPhone.")));
+    connect(startBtn_, &QToolButton::clicked, c_, &AppController::toggleMirroring);
     s->addWidget(startBtn_);
+    separator();
 
-    auto* rotate = tool(Glyph::Rotate, tr("Xoay 90°"), strip_);
+    auto* rotate = tool(Glyph::Rotate, tip(tr("Xoay 90°"), {}, tr("Xoay hình khi iPhone không tự xoay.")));
     connect(rotate, &QToolButton::clicked, c_, &AppController::rotate);
-    auto* full = tool(Glyph::FullScreen, tr("Toàn màn hình (F11)"), strip_);
+    auto* full = tool(Glyph::FullScreen, tip(tr("Toàn màn hình"), QStringLiteral("F11"), tr("Thoát: F11 hoặc Ctrl+Alt+F.")));
     connect(full, &QToolButton::clicked, this, &MirrorPage::fullscreenRequested);
-    auto* shot = tool(Glyph::Camera, tr("Chụp màn hình (Ctrl+Alt+S)"), strip_);
+    auto* shot = tool(Glyph::Camera, tip(tr("Chụp màn hình"), QStringLiteral("Ctrl+Alt+S"), tr("Lưu ảnh PNG vào thư mục Ảnh.")));
     connect(shot, &QToolButton::clicked, c_, &AppController::screenshot);
-    auto* text = tool(Glyph::Text, tr("Gửi văn bản (Ctrl+Alt+T)"), strip_);
+    auto* text = tool(Glyph::Text, tip(tr("Gửi văn bản"), QStringLiteral("Ctrl+Alt+T"),
+                                       tr("Gõ tiếng Việt, emoji trên PC rồi gửi vào ô nhập đang chọn trên iPhone.")));
     connect(text, &QToolButton::clicked, this, &MirrorPage::sendTextRequested);
     for (auto* b : {rotate, full, shot, text}) s->addWidget(b);
+    separator();
 
-    auto* home = tool(Glyph::Home, tr("Home (Ctrl+Alt+H)"), strip_);
+    auto* home = tool(Glyph::Home, tip(tr("Màn hình chính (Home)"), QStringLiteral("Ctrl+Alt+H"), {}));
     connect(home, &QToolButton::clicked, this, [this] { c_->systemAction(control::SystemAction::Home); });
-    auto* apps = tool(Glyph::Apps, tr("Trình chuyển ứng dụng"), strip_);
+    auto* apps = tool(Glyph::Apps, tip(tr("Trình chuyển ứng dụng"), {}, {}));
     connect(apps, &QToolButton::clicked, this, [this] { c_->systemAction(control::SystemAction::AppSwitcher); });
-    auto* back = tool(Glyph::Back, tr("Quay lại (vuốt từ mép trái)"), strip_);
+    auto* back = tool(Glyph::Back, tip(tr("Quay lại"), {}, tr("Vuốt từ mép trái màn hình iPhone.")));
     connect(back, &QToolButton::clicked, this, [this] { c_->systemAction(control::SystemAction::Back); });
-    s->addSpacing(8);
     for (auto* b : {home, apps, back}) s->addWidget(b);
-    s->addSpacing(8);
+    separator();
 
-    gamingBtn_ = new QPushButton(glyphIcon(Glyph::Game), tr("Gaming Mode"));
-    gamingBtn_->setCheckable(true);
+    gamingBtn_ = tool(Glyph::Speed,
+                      tip(tr("Gaming Mode"), QStringLiteral("Ctrl+Alt+G"),
+                          tr("Độ trễ thấp nhất: hàng đợi 1 khung hình, cho phép tearing, ưu tiên CPU cho easyMirror.")),
+                      true);
     gamingBtn_->setChecked(c_->gamingMode());
-    connect(gamingBtn_, &QPushButton::toggled, c_, &AppController::setGamingMode);
-    lockBtn_ = new QPushButton(glyphIcon(Glyph::Lock), tr("Khóa chuột"));
-    lockBtn_->setCheckable(true);
-    lockBtn_->setToolTip(tr("Bắt chuột cho camera trong game. Thoát: Ctrl+Alt"));
-    connect(lockBtn_, &QPushButton::toggled, c_, &AppController::setMouseLock);
-    mapBtn_ = new QPushButton(glyphIcon(Glyph::Keyboard), tr("Key Mapping"));
-    mapBtn_->setCheckable(true);
+    connect(gamingBtn_, &QToolButton::toggled, c_, &AppController::setGamingMode);
+    lockBtn_ = tool(Glyph::Lock,
+                    tip(tr("Khóa chuột — chế độ bắn"), QStringLiteral("Ctrl+Alt+M"),
+                        tr("Chuột điều khiển camera/ngắm trong game. Phím chế độ bắn của profile (thường F1) cũng bật/tắt. "
+                           "Thoát nhanh: Ctrl+Alt.")),
+                    true);
+    connect(lockBtn_, &QToolButton::toggled, c_, &AppController::setMouseLock);
+    mapBtn_ = tool(Glyph::Game,
+                   tip(tr("Key Mapping"), QStringLiteral("Ctrl+Alt+K"),
+                       tr("Bật/tắt phím game của profile đang chọn bên cạnh.")),
+                   true);
     mapBtn_->setChecked(c_->settings().mappingEnabled);
-    mapBtn_->setToolTip(tr("Bật/tắt Key Mapping (Ctrl+Alt+K)"));
-    connect(mapBtn_, &QPushButton::toggled, c_, &AppController::setMappingEnabled);
+    connect(mapBtn_, &QToolButton::toggled, c_, &AppController::setMappingEnabled);
     profiles_ = new QComboBox;
-    profiles_->setMinimumWidth(160);
-    profiles_->setToolTip(tr("Profile phím cho game đang chơi"));
+    profiles_->setMinimumWidth(150);
+    profiles_->setMaximumWidth(240);
+    profiles_->setToolTip(tip(tr("Profile phím"), {}, tr("Profile của game đang chơi. Sửa hoặc nhập từ giả lập ở trang Key Mapping.")));
     connect(profiles_, &QComboBox::textActivated, c_, &AppController::activateProfile);
-    hintsBtn_ = new QPushButton(tr("Hiện phím"));
-    hintsBtn_->setCheckable(true);
+    hintsBtn_ = tool(Glyph::Tag,
+                     tip(tr("Hiện phím trên màn hình"), QStringLiteral("Ctrl+Alt+O"),
+                         tr("Chữ phím đè lên nút game, như giả lập.")),
+                     true);
     hintsBtn_->setChecked(c_->settings().overlayKeys);
-    hintsBtn_->setToolTip(tr("Hiện chữ phím đè lên màn hình game, như giả lập (Ctrl+Alt+O)"));
-    connect(hintsBtn_, &QPushButton::toggled, c_, &AppController::setOverlayKeys);
+    connect(hintsBtn_, &QToolButton::toggled, c_, &AppController::setOverlayKeys);
     connect(c_, &AppController::overlayKeysChanged, hintsBtn_, [this](bool on) {
         QSignalBlocker blk(hintsBtn_);
         hintsBtn_->setChecked(on);
@@ -91,8 +121,9 @@ MirrorPage::MirrorPage(AppController* c, QWidget* parent) : QWidget(parent), c_(
     overlay_->setWordWrap(false);
     s->addWidget(overlay_);
     root->addWidget(strip_);
+    retheme();
 
-    hint_ = mutedLabel(tr("Mở PCM Companion trên iPhone → Bắt đầu phát. Hình sẽ xuất hiện ở đây."));
+    hint_ = mutedLabel(tr("Mở easyMirror trên iPhone → Bắt đầu phát. Hình sẽ xuất hiện ở đây."));
     hint_->setAlignment(Qt::AlignCenter);
     hint_->setContentsMargins(8, 6, 8, 6);
     root->addWidget(hint_);
@@ -109,13 +140,18 @@ MirrorPage::MirrorPage(AppController* c, QWidget* parent) : QWidget(parent), c_(
     connect(profiles_, &QComboBox::textActivated, this, [this] { focusVideo(); });
 
     connect(c_, &AppController::mirroringChanged, this, [this](bool on) {
-        startBtn_->setText(on ? tr("Dừng") : tr("Bắt đầu"));
+        startBtn_->setProperty("stop", on);
+        startBtn_->setToolTip(on ? tip(tr("Dừng phản chiếu"), {}, {})
+                                 : tip(tr("Bắt đầu phản chiếu"), {}, tr("Nhận hình từ app easyMirror trên iPhone.")));
+        startBtn_->setIcon(glyphIcon(on ? Glyph::Stop : Glyph::Play, Qt::white));
+        startBtn_->style()->unpolish(startBtn_);
+        startBtn_->style()->polish(startBtn_);
     });
     connect(c_, &AppController::streamStateChanged, this, [this](const QString& t, bool streaming) {
         hint_->setVisible(!streaming);
         hint_->setText(t);
     });
-    connect(c_, &AppController::gamingModeChanged, gamingBtn_, &QPushButton::setChecked);
+    connect(c_, &AppController::gamingModeChanged, gamingBtn_, &QAbstractButton::setChecked);
     connect(video_, &VideoWidget::mouseLockChanged, lockBtn_, [this](bool on) {
         QSignalBlocker blk(lockBtn_);
         lockBtn_->setChecked(on);
@@ -137,6 +173,13 @@ MirrorPage::MirrorPage(AppController* c, QWidget* parent) : QWidget(parent), c_(
         overlay_->setText(t);
     });
     refreshProfiles();
+}
+
+void MirrorPage::retheme() {
+    for (const auto& [b, g] : icons_)
+        b->setIcon(b->isCheckable() ? glyphToggleIcon(static_cast<Glyph>(g)) : glyphIcon(static_cast<Glyph>(g)));
+    const bool on = startBtn_->property("stop").toBool();
+    startBtn_->setIcon(glyphIcon(on ? Glyph::Stop : Glyph::Play, Qt::white));
 }
 
 void MirrorPage::focusVideo() {

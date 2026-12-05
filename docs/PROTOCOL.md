@@ -1,6 +1,6 @@
 # Giao thức PCM v1
 
-Kênh: TCP. PCM Companion lắng nghe cổng **41720** trên **loopback** của iPhone; PCM-iOS kết nối qua usbmuxd
+Kênh: TCP. easyMirror lắng nghe cổng **41720** trên **loopback** của iPhone; easyMirror kết nối qua usbmuxd
 (`idevice_connect`). Mã nguồn tham chiếu: `src/core/PcmProtocol.*` (C++) và `ios-companion/Shared/PCMProtocol.swift`.
 Tính tương thích được kiểm tra tự động bằng `tools/fake_device.py` + `tools/pcm_probe`.
 
@@ -17,7 +17,7 @@ Mọi số nguyên là big-endian.
 | 8–11 | length | u32 | độ dài payload, tối đa 16 MiB |
 | 12–19 | timestampUs | u64 | µs; với `VideoFrame` là thời điểm chụp theo đồng hồ iPhone |
 
-Sai magic, sai version hoặc length quá lớn → đóng kết nối, PCM-iOS kết nối lại.
+Sai magic, sai version hoặc length quá lớn → đóng kết nối, easyMirror kết nối lại.
 
 ## Loại message
 
@@ -43,7 +43,7 @@ hướng dọc của tấm nền và báo hướng qua `RPVideoSampleOrientation
 ## Trình tự
 
 ```
-PC                                   iPhone (PCM Broadcast)
+PC                                   iPhone (easyMirror)
  | ---- TCP connect (usbmux) ------>  |
  | <------------- Hello ------------- |
  | -------------- Config ----------->  |  tạo/cấu hình VTCompressionSession

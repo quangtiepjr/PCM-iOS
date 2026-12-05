@@ -1,5 +1,5 @@
-// PCM wire protocol v1 — framing between PCM-iOS (Windows host) and the
-// PCM Companion broadcast extension on the iPhone. Transported over a TCP
+// PCM wire protocol v1 — framing between easyMirror (Windows host) and the
+// easyMirror broadcast extension on the iPhone. Transported over a TCP
 // stream that usbmuxd tunnels through the USB cable (see docs/PROTOCOL.md).
 //
 // Every message: 20-byte header (big-endian) + payload.

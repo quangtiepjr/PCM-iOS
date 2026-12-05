@@ -1,9 +1,9 @@
 cmake_minimum_required(VERSION 3.21)
 
-project(PCM-iOS
-    VERSION 0.10.0
-    DESCRIPTION "PC Mirroring for iOS - iPhone screen mirroring & desktop control over USB"
-    HOMEPAGE_URL "https://github.com/your-org/PCM-iOS"
+project(easyMirror
+    VERSION 0.11.0
+    DESCRIPTION "iPhone trên màn hình PC - iPhone screen mirroring & desktop control over USB"
+    HOMEPAGE_URL "https://github.com/quangtiepjr/PCM-iOS"
     LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
@@ -21,7 +21,7 @@ if(WIN32)
 else()
     set(_pcm_app_default OFF)
 endif()
-option(PCM_BUILD_APP "Build the PCM-iOS Windows desktop application" ${_pcm_app_default})
+option(PCM_BUILD_APP "Build the easyMirror Windows desktop application" ${_pcm_app_default})
 option(PCM_BUILD_TESTS "Build unit tests for the portable core" ON)
 option(PCM_ENABLE_WINRT_BLE "Build the experimental Windows Bluetooth LE HID backend (C++/WinRT)" ON)
 option(PCM_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)

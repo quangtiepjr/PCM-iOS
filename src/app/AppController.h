@@ -109,6 +109,8 @@ private:
     proto::Hello hello_;
     QTimer geometryTimer_;
     int lastDispW_ = 0, lastDispH_ = 0;
+    proto::StreamConfig lastStreamConfig_;
+    bool streamConfigSent_ = false;
 
     struct LatencyTest {
         bool running = false;

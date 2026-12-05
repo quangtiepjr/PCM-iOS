@@ -24,6 +24,10 @@ public:
 
     void setMouseLock(bool on);
     bool mouseLocked() const { return locked_; }
+    // Hold-to-turn camera (e.g. right mouse held): hide and pin the cursor and
+    // read raw mouse deltas, so turning never stops at the screen edge. Unlike
+    // setMouseLock this is not shooting mode; buttons keep their normal events.
+    void setLookCapture(bool on);
     // Logical widget position -> normalised displayed-video position.
     bool toVideo(const QPointF& pos, control::NormPoint& out) const;
 
@@ -55,10 +59,13 @@ protected:
 
 private:
     void clipCursorToSelf();
+    bool registerRawMouse(bool on);
 
     std::unique_ptr<D3D11Renderer> renderer_;
     QString error_;
     bool locked_ = false;
+    bool lookCapture_ = false;
+    QPoint captureCursorPos_;
     QPoint wheelAccum_;
 };
 

@@ -1,17 +1,17 @@
-# PCM Companion (iOS)
+# easyMirror (iOS)
 
-Ứng dụng đồng hành bắt buộc để PCM-iOS lấy được hình ảnh iPhone qua cáp USB.
+Ứng dụng đồng hành bắt buộc để easyMirror lấy được hình ảnh iPhone qua cáp USB.
 
 ## Vì sao cần ứng dụng này
 
 iOS không cho máy tính Windows đọc màn hình iPhone (chưa jailbreak) chỉ bằng cáp. Cơ chế công khai mà Apple cung cấp là
 **ReplayKit system broadcast**: người dùng chủ động bấm "Bắt đầu phát", iOS giao từng khung hình cho một
-*Broadcast Upload Extension*. PCM Companion là extension đó:
+*Broadcast Upload Extension*. easyMirror là extension đó:
 
 1. Nhận khung hình từ ReplayKit (`processSampleBuffer`).
 2. Mã hóa H.264/HEVC bằng phần cứng (VideoToolbox, real-time, không B-frame, low-latency rate control).
 3. Mở cổng TCP `41720` **chỉ trên loopback** của iPhone.
-4. PCM-iOS trên PC kết nối tới cổng đó qua `usbmuxd` (Apple Mobile Device Service) — đi trong cáp USB.
+4. easyMirror trên PC kết nối tới cổng đó qua `usbmuxd` (Apple Mobile Device Service) — đi trong cáp USB.
 
 Không có dữ liệu nào đi qua Wi-Fi hay Internet.
 
