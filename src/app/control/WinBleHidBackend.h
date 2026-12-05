@@ -29,6 +29,7 @@ protected:
     void sendKeyboard(uint8_t modifiers, const std::array<uint8_t, 6>& keys) override;
     void sendConsumer(uint16_t usage) override;
     void sendReleaseAll() override;
+    int backlog() const override;
 
 private:
     std::unique_ptr<BleHidPeripheral> peripheral_;

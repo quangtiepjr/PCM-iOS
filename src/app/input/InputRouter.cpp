@@ -28,7 +28,6 @@ InputRouter::InputRouter(QObject* parent) : QObject(parent) {
     connect(&longPress_, &QTimer::timeout, this, [this] {
         forwardTouch({TouchPhase::Up, kDirectSlot, longPressPoint_});
     });
-    hoverClock_.start();
 }
 
 void InputRouter::setBackend(ControlBackend* backend) {
@@ -135,12 +134,10 @@ void InputRouter::onPointerMoved(NormPoint p, bool buttonsDown) {
         forwardTouch({TouchPhase::Move, kDirectSlot, p});
         return;
     }
-    // Moving the AssistiveTouch pointer along with the mouse costs Bluetooth
-    // bandwidth; throttled to ~60 Hz and opt-in.
-    if (hoverFollow_ && !buttonsDown && backend_->capabilities().hover && hoverClock_.elapsed() >= 16) {
-        hoverClock_.restart();
-        backend_->hover(p);
-    }
+    // The AssistiveTouch pointer follows the mouse. The HID backend coalesces
+    // motion to what the Bluetooth link can carry, so every event is passed on
+    // (the last position of a movement is never dropped).
+    if (hoverFollow_ && !buttonsDown && backend_->capabilities().hover) backend_->hover(p);
 }
 
 void InputRouter::onPointerReleased(NormPoint p, Qt::MouseButton b) {

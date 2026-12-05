@@ -9,6 +9,12 @@ namespace pcm {
 
 using control::TouchPhase;
 
+HidBackendBase::HidBackendBase(QObject* parent) : ControlBackend(parent) {
+    pump_.setInterval(4);
+    pump_.setTimerType(Qt::PreciseTimer);
+    connect(&pump_, &QTimer::timeout, this, &HidBackendBase::pump);
+}
+
 control::Capabilities HidBackendBase::capabilities() const {
     control::Capabilities c;
     c.maxTouches = 1;  // one AssistiveTouch pointer: iOS has no HID multi-touch for iPhone
@@ -40,12 +46,47 @@ void HidBackendBase::moveTo(control::NormPoint p) {
     for (const auto& s : tracker_.moveTo(p.x, p.y)) sendMouse(buttons_, s.first, s.second, 0, 0);
 }
 
+void HidBackendBase::deferMove(control::NormPoint p) {
+    pendingMove_ = true;
+    pendingMovePt_ = p;
+    if (!pump_.isActive()) pump_.start();
+}
+
+void HidBackendBase::flushWheel() {
+    const auto clampStep = [](int v) { return static_cast<int8_t>(std::clamp(v, -127, 127)); };
+    moveTo(pendingWheelAt_);
+    sendMouse(buttons_, 0, 0, clampStep(pendingWheelV_), clampStep(pendingWheelH_));
+    pendingWheelV_ = pendingWheelH_ = 0;
+}
+
+void HidBackendBase::pump() {
+    if (state() != control::BackendState::Ready) {
+        dropPending();
+        return;
+    }
+    if (linkBusy()) return;
+    if (pendingMove_) {
+        pendingMove_ = false;
+        moveTo(pendingMovePt_);
+    } else if (pendingWheelV_ || pendingWheelH_) {
+        flushWheel();
+    }
+    if (!pendingMove_ && !pendingWheelV_ && !pendingWheelH_) pump_.stop();
+}
+
+void HidBackendBase::dropPending() {
+    pendingMove_ = false;
+    pendingWheelV_ = pendingWheelH_ = 0;
+    pump_.stop();
+}
+
 void HidBackendBase::touch(const control::TouchCmd& cmd) {
     if (state() != control::BackendState::Ready) return;
     // Single pointer: a second finger is ignored (MappingEngine already limits to 1).
     if (activeSlot_ >= 0 && cmd.slot != activeSlot_) return;
     switch (cmd.phase) {
         case TouchPhase::Down:
+            pendingMove_ = false;  // a pending hover target is superseded by the press point
             moveTo(cmd.p);
             buttons_ = 0x01;
             sendMouse(buttons_, 0, 0, 0, 0);
@@ -53,10 +94,12 @@ void HidBackendBase::touch(const control::TouchCmd& cmd) {
             break;
         case TouchPhase::Move:
             if (activeSlot_ < 0) return;
-            moveTo(cmd.p);
+            if (linkBusy()) deferMove(cmd.p);  // keep only the latest drag position
+            else moveTo(cmd.p);
             break;
         case TouchPhase::Up:
             if (activeSlot_ < 0) return;
+            pendingMove_ = false;  // the release point is the final position
             moveTo(cmd.p);
             buttons_ = 0;
             sendMouse(0, 0, 0, 0, 0);
@@ -68,14 +111,18 @@ void HidBackendBase::touch(const control::TouchCmd& cmd) {
 
 void HidBackendBase::hover(control::NormPoint p) {
     if (state() != control::BackendState::Ready || activeSlot_ >= 0) return;
-    moveTo(p);
+    if (linkBusy()) deferMove(p);
+    else moveTo(p);
 }
 
 void HidBackendBase::scroll(control::NormPoint at, int vSteps, int hSteps) {
     if (state() != control::BackendState::Ready) return;
-    moveTo(at);
-    const auto clampStep = [](int v) { return static_cast<int8_t>(std::clamp(v, -127, 127)); };
-    sendMouse(buttons_, 0, 0, clampStep(vSteps), clampStep(hSteps));
+    // Wheel steps add up while the link is busy and go out as one report.
+    pendingWheelAt_ = at;
+    pendingWheelV_ += vSteps;
+    pendingWheelH_ += hSteps;
+    if (!linkBusy() && !pendingMove_) flushWheel();
+    else if (!pump_.isActive()) pump_.start();
 }
 
 void HidBackendBase::key(uint8_t usage, bool down) {
@@ -128,6 +175,7 @@ void HidBackendBase::systemAction(control::SystemAction a) {
 }
 
 void HidBackendBase::releaseAll() {
+    dropPending();
     buttons_ = 0;
     activeSlot_ = -1;
     kb_.clear();

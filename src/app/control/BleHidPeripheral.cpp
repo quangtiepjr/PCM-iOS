@@ -7,6 +7,8 @@
 // verified in the field — the ESP32 bridge is the dependable option.
 #include "BleHidPeripheral.h"
 
+#include <algorithm>
+#include <chrono>
 #include <iterator>
 #include <stdexcept>
 
@@ -109,6 +111,11 @@ void BleHidPeripheral::sendReport(uint8_t reportId, std::vector<uint8_t> data) {
     cv_.notify_one();
 }
 
+int BleHidPeripheral::backlog() const {
+    std::lock_guard<std::mutex> lk(m_);
+    return static_cast<int>(queue_.size()) + inFlight_.load();
+}
+
 void BleHidPeripheral::run() {
     winrt::init_apartment(winrt::apartment_type::multi_threaded);
     impl_ = std::make_unique<Impl>();
@@ -174,15 +181,38 @@ void BleHidPeripheral::run() {
         return;
     }
 
+    // Throughput log: how many reports per second the link really carries.
+    using Clock = std::chrono::steady_clock;
+    auto windowStart = Clock::now();
+    int sentInWindow = 0;
+    size_t maxQueued = 0;
+    double notifyMsSum = 0;
     while (running_) {
         std::pair<uint8_t, std::vector<uint8_t>> item;
         {
             std::unique_lock<std::mutex> lk(m_);
             cv_.wait_for(lk, std::chrono::milliseconds(200), [&] { return !running_ || !queue_.empty(); });
+            const auto now = Clock::now();
+            if (now - windowStart >= std::chrono::seconds(5)) {
+                if (sentInWindow > 0)
+                    PCM_INFO(kLog, "HID link: {:.1f} reports/s, notify {:.1f} ms avg, max queue {}",
+                             sentInWindow / std::chrono::duration<double>(now - windowStart).count(),
+                             notifyMsSum / sentInWindow, maxQueued);
+                windowStart = now;
+                sentInWindow = 0;
+                maxQueued = 0;
+                notifyMsSum = 0;
+            }
             if (queue_.empty()) continue;
+            maxQueued = (std::max)(maxQueued, queue_.size());
             item = std::move(queue_.front());
             queue_.pop_front();
+            inFlight_ = 1;
         }
+        struct InFlightReset {
+            std::atomic<int>& v;
+            ~InFlightReset() { v = 0; }
+        } inFlightReset{inFlight_};
         if (impl_->subscribers.load() == 0) continue;
         gatt::GattLocalCharacteristic target{nullptr};
         if (item.first == hid::kReportIdKeyboard) target = impl_->keyboard;
@@ -190,7 +220,10 @@ void BleHidPeripheral::run() {
         else target = impl_->consumer;
         try {
             // Waiting keeps reports in order and paces us to the connection interval.
+            const auto t0 = Clock::now();
             target.NotifyValueAsync(toBuffer(item.second)).get();
+            notifyMsSum += std::chrono::duration<double, std::milli>(Clock::now() - t0).count();
+            ++sentInWindow;
         } catch (const winrt::hresult_error& e) {
             PCM_WARN(kLog, "notify failed: {}", winrt::to_string(e.message()));
         }

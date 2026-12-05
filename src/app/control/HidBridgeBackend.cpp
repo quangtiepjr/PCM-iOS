@@ -85,6 +85,11 @@ void HidBridgeBackend::sendKeyboard(uint8_t modifiers, const std::array<uint8_t,
 void HidBridgeBackend::sendConsumer(uint16_t usage) { enqueue(bridge::consumerFrame(usage)); }
 void HidBridgeBackend::sendReleaseAll() { enqueue(bridge::releaseAllFrame()); }
 
+int HidBridgeBackend::backlog() const {
+    std::lock_guard<std::mutex> lk(qm_);
+    return static_cast<int>(queue_.size()) + framesInWrite_.load();
+}
+
 void HidBridgeBackend::writerLoop() {
 #ifdef _WIN32
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
@@ -97,11 +102,14 @@ void HidBridgeBackend::writerLoop() {
             qcv_.wait_for(lk, std::chrono::milliseconds(250), [&] { return !running_ || !queue_.empty(); });
             batch.clear();
             // Coalesce everything pending into one WriteFile (one USB transfer).
+            int frames = 0;
             while (!queue_.empty() && batch.size() < 4096) {
                 auto& f = queue_.front();
                 batch.insert(batch.end(), f.begin(), f.end());
                 queue_.pop_front();
+                ++frames;
             }
+            framesInWrite_ = frames;  // WriteFile blocks while the board's USB buffer is full
         }
         const int64_t now = nowUs();
         if (now - lastPing > 2'000'000) {
@@ -116,6 +124,7 @@ void HidBridgeBackend::writerLoop() {
             setState(control::BackendState::Error, tr("Mất kết nối với bridge trên %1").arg(port_));
             running_ = false;
         }
+        framesInWrite_ = 0;
         if (lastPongUs_ > 0 && now - lastPongUs_ > 6'000'000 && state() == control::BackendState::Ready)
             setState(control::BackendState::Error, tr("Firmware không phản hồi"));
     }

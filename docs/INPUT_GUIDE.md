@@ -72,6 +72,21 @@ bạn click vào đúng chỗ con trỏ AssistiveTouch trên hình phản chiế
 
 Nếu click bị lệch dần: đặt "Về góc sau mỗi N lần chạm" = 10–20. Đổi Tốc độ theo dõi trên iPhone thì phải hiệu chỉnh lại.
 
+### Khi con trỏ chậm, trễ hoặc click lệch
+
+Bluetooth chỉ chở được vài chục báo cáo chuột mỗi giây, ít hơn nhiều so với chuột của PC. PCM-iOS gộp chuyển động
+khi đường truyền bận (chỉ gửi vị trí mới nhất), nên con trỏ trên iPhone không bị trễ dồn lại. Để dễ điều khiển:
+
+1. Bật **Con trỏ iPhone đi theo chuột khi rê** (trang Bàn phím & chuột). Con trỏ luôn nằm sẵn dưới chuột nên click
+   xảy ra ngay, không phải chờ con trỏ chạy từ chỗ cũ tới.
+2. iPhone → AssistiveTouch: tắt **Luôn hiển thị menu** để nút tròn không chặn click; đặt **Tốc độ theo dõi** ở mức
+   giữa và giữ cố định.
+3. Chạy **Hiệu chỉnh tự động…** sau khi đổi Tốc độ theo dõi. Nếu vẫn lệch dần, đặt "Về góc sau mỗi N lần chạm" = 10.
+4. Chỉ cuộn chuột khi con trỏ nằm trên hình iPhone. Ở Màn hình chính, cuộn chuột lật trang ứng dụng (hành vi của iOS).
+5. Tắt **Key Mapping** khi không chơi game: phím đã gán (PageUp/PageDown, Backspace…) sẽ thành thao tác vuốt.
+
+Log (`%LOCALAPPDATA%\PCM-iOS\logs\pcm-ios.log`) ghi tốc độ thật của đường Bluetooth, dòng `HID link: … reports/s`.
+
 ## 4. Thao tác mặc định (không bật Key Mapping)
 
 | PC | iPhone |

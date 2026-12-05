@@ -37,7 +37,7 @@ struct AppSettings {
     int rehomeEvery = 0;
     bool ctrlAsCommand = true;
     int rightClick = 0;             // InputRouter::RightClick
-    bool hoverFollow = false;
+    bool hoverFollow = true;   // iPhone pointer follows the PC mouse (motion is coalesced)
     double lookSensitivity = 1.0;
     int wdaPort = 8100;
     QString activeProfile;

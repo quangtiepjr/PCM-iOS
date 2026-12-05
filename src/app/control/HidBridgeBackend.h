@@ -38,6 +38,7 @@ protected:
     void sendKeyboard(uint8_t modifiers, const std::array<uint8_t, 6>& keys) override;
     void sendConsumer(uint16_t usage) override;
     void sendReleaseAll() override;
+    int backlog() const override;
 
 private:
     void enqueue(std::vector<uint8_t> frame);
@@ -49,9 +50,10 @@ private:
     SerialPort serial_;
     std::thread writer_, reader_;
     std::atomic<bool> running_{false};
-    std::mutex qm_;
+    mutable std::mutex qm_;
     std::condition_variable qcv_;
     std::deque<std::vector<uint8_t>> queue_;
+    std::atomic<int> framesInWrite_{0};  // frames in the WriteFile that is in progress
     std::atomic<uint32_t> pingToken_{0};
     std::atomic<int64_t> pingSentUs_{0};
     std::atomic<double> serialRttMs_{0};

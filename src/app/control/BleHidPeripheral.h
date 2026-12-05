@@ -28,6 +28,8 @@ public:
     void start();
     void stop();
     void sendReport(uint8_t reportId, std::vector<uint8_t> data);
+    // Reports queued or being notified; the caller coalesces motion above a few.
+    int backlog() const;
 
 private:
     struct Impl;
@@ -37,8 +39,9 @@ private:
     std::unique_ptr<Impl> impl_;
     std::thread thread_;
     std::atomic<bool> running_{false};
-    std::mutex m_;
+    mutable std::mutex m_;
     std::condition_variable cv_;
+    std::atomic<int> inFlight_{0};
     std::deque<std::pair<uint8_t, std::vector<uint8_t>>> queue_;
     StatusCallback statusCb_;
 };

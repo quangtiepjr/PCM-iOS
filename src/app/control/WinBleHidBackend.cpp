@@ -60,6 +60,8 @@ void WinBleHidBackend::sendConsumer(uint16_t usage) {
     peripheral_->sendReport(hid::kReportIdConsumer, {static_cast<uint8_t>(usage), static_cast<uint8_t>(usage >> 8)});
 }
 
+int WinBleHidBackend::backlog() const { return peripheral_->backlog(); }
+
 void WinBleHidBackend::sendReleaseAll() {
     sendKeyboard(0, {});
     sendMouse(0, 0, 0, 0, 0);

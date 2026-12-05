@@ -71,10 +71,9 @@ private:
     mapping::MappingEngine engine_;
     QTimer tick_;
     QTimer longPress_;
-    QElapsedTimer hoverClock_;
     bool mappingActive_ = false;
     bool ctrlAsCmd_ = true;
-    bool hoverFollow_ = false;
+    bool hoverFollow_ = true;
     bool calibrating_ = false;
     bool mouseLocked_ = false;
     bool leftDown_ = false;

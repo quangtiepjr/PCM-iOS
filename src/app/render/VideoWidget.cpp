@@ -104,7 +104,9 @@ void VideoWidget::wheelEvent(QWheelEvent* e) {
     if (v == 0 && h == 0) return;
     wheelAccum_ -= QPoint(h * 120, v * 120);
     control::NormPoint p;
-    toVideo(e->position(), p);
+    // Outside the picture the wheel would scroll whatever sits at the clamped
+    // edge of the iPhone screen (e.g. flip Home Screen pages): ignore it.
+    if (!toVideo(e->position(), p) && !locked_) return;
     emit wheelScrolled(p, v, h);
 }
 

@@ -78,7 +78,7 @@ InputPage::InputPage(AppController* c, QWidget* parent) : QWidget(parent), c_(c)
 
     auto* kbCard = makeCard(tr("Bàn phím, chuột và game"), &b);
     ctrlCmd_ = new QCheckBox(tr("Dùng Ctrl như phím ⌘ Command (Ctrl+C, Ctrl+V, Ctrl+A…)"));
-    hover_ = new QCheckBox(tr("Con trỏ iPhone đi theo chuột khi rê (tốn băng thông Bluetooth)"));
+    hover_ = new QCheckBox(tr("Con trỏ iPhone đi theo chuột khi rê (khuyến nghị: click trúng và nhanh hơn)"));
     b->addWidget(ctrlCmd_);
     b->addWidget(hover_);
     auto* kf = new QFormLayout;
