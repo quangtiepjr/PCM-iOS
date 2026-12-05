@@ -114,7 +114,8 @@ jobs:
           if (Test-Path (Join-Path $dir 'qt.conf')) { Write-Host "qt.conf:"; Get-Content (Join-Path $dir 'qt.conf') }
           $required = 'avcodec-*.dll', 'avutil-*.dll', '*imobiledevice*.dll', '*plist*.dll',
                       'Qt6Core.dll', 'Qt6Gui.dll', 'Qt6Widgets.dll', 'Qt6Network.dll',
-                      'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll'
+                      'vcruntime140.dll', 'vcruntime140_1.dll', 'msvcp140.dll',
+                      'PCM-iOS.pdb', 'profiles\PUBG Mobile.json', 'profiles\Minecraft.json'
           foreach ($p in $required) {
             if (-not (Get-ChildItem (Join-Path $dir $p) -ErrorAction SilentlyContinue)) { throw "Missing in package: $p" }
           }
