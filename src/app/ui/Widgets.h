@@ -61,6 +61,7 @@ signals:
 protected:
     void keyPressEvent(QKeyEvent* e) override;
     void mousePressEvent(QMouseEvent* e) override;
+    void wheelEvent(QWheelEvent* e) override;
     void focusOutEvent(QFocusEvent* e) override;
 
 private:

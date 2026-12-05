@@ -7,9 +7,13 @@
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
+// windows.h first: winuser.h maps DrawText to DrawTextW, and Direct2D's
+// DrawText method must be declared and called under the same name.
+#include <windows.h>
 #include <d3d11.h>
 #include <dxgi1_5.h>
-#include <windows.h>
+#include <d2d1_1.h>
+#include <dwrite.h>
 #include <wrl/client.h>
 
 #include <atomic>
@@ -44,6 +48,14 @@ struct FrameMeta {
 
 struct VideoRect {
     float x = 0, y = 0, w = 0, h = 0;  // client pixels
+};
+
+// BlueStacks-style key hint drawn over the picture (Key Mapping overlay).
+struct OverlayItem {
+    float x = 0, y = 0;    // picture-normalised anchor
+    float dx = 0, dy = 0;  // extra offset in picture heights (joystick key labels)
+    float ring = 0;        // ring radius in picture heights, 0 = none
+    std::wstring text;     // label, empty = none
 };
 
 struct RenderStats {
@@ -88,6 +100,9 @@ public:
     int effectiveRotation() const;  // quarter turns, stream + user
     RenderStats stats();
 
+    // Key hints over the picture; opacity 0..1. Safe from any thread.
+    void setOverlay(std::vector<OverlayItem> items, float opacity, bool visible);
+
     using SnapshotCallback = std::function<void(std::vector<uint8_t> bgra, int width, int height)>;
     void requestSnapshot(SnapshotCallback cb);  // callback runs on the render thread
 
@@ -114,6 +129,10 @@ private:
     bool createSwapChain(HWND hwnd, int w, int h, std::string* error);
     bool createPipeline(std::string* error);
     void createRenderTarget();
+    void releaseRenderTarget();
+    bool createOverlayResources();
+    void drawOverlay();
+    bool windowMinimized() const;
     void renderLoop();
     void draw(ID3D11RenderTargetView* rtv, int targetW, int targetH, bool letterbox);
     void doSnapshot(SnapshotCallback cb);
@@ -137,6 +156,21 @@ private:
     ComPtr<ID3D11Buffer> cb_;
     ComPtr<ID3D11SamplerState> sampler_;
     HANDLE waitable_ = nullptr;
+    HWND hwnd_ = nullptr;
+
+    // Direct2D/DirectWrite for the key-hint overlay (render thread, under devMutex_).
+    ComPtr<ID2D1Factory1> d2dFactory_;
+    ComPtr<ID2D1Device> d2dDevice_;
+    ComPtr<ID2D1DeviceContext> d2d_;
+    ComPtr<ID2D1Bitmap1> d2dTarget_;
+    ComPtr<ID2D1SolidColorBrush> d2dBrush_;
+    ComPtr<IDWriteFactory> dwrite_;
+    ComPtr<IDWriteTextFormat> textFormat_;
+    float textSize_ = 0;
+    std::mutex overlayMutex_;
+    std::vector<OverlayItem> overlay_;
+    float overlayOpacity_ = 0.7f;
+    bool overlayVisible_ = false;
     bool tearingSupported_ = false;
     UINT swapFlags_ = 0;
 
@@ -147,6 +181,7 @@ private:
     DXGI_FORMAT hwFormat_ = DXGI_FORMAT_UNKNOWN;
     int texW_ = 0, texH_ = 0;                       // allocated texture size
     int frameW_ = 0, frameH_ = 0;                   // visible picture size
+    std::atomic<int> lastFrameW_{0}, lastFrameH_{0};  // same, readable without devMutex_
     bool planar_ = false;
     bool hasFrame_ = false;
     bool hwFrames_ = false;

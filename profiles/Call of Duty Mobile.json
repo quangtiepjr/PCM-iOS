@@ -1,0 +1,98 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Call of Duty Mobile",
+  "app": "Call of Duty: Mobile — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "lockKey": "F1",
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.15,
+      "y": 0.7,
+      "radius": 0.13
+    },
+    {
+      "type": "mouselook",
+      "label": "Ngắm / camera",
+      "x": 0.62,
+      "y": 0.42,
+      "radius": 0.18,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "tap",
+      "label": "Bắn",
+      "key": "Mouse1",
+      "x": 0.86,
+      "y": 0.6
+    },
+    {
+      "type": "tap",
+      "label": "Ngắm (ADS)",
+      "key": "Mouse2",
+      "x": 0.94,
+      "y": 0.5
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.93,
+      "y": 0.74
+    },
+    {
+      "type": "tap",
+      "label": "Ngồi / trượt",
+      "key": "C",
+      "x": 0.89,
+      "y": 0.9
+    },
+    {
+      "type": "tap",
+      "label": "Nạp đạn",
+      "key": "R",
+      "x": 0.78,
+      "y": 0.86
+    },
+    {
+      "type": "tap",
+      "label": "Lựu đạn",
+      "key": "G",
+      "x": 0.71,
+      "y": 0.78
+    },
+    {
+      "type": "tap",
+      "label": "Chiến thuật",
+      "key": "T",
+      "x": 0.71,
+      "y": 0.66
+    },
+    {
+      "type": "tap",
+      "label": "Đổi súng",
+      "key": "1",
+      "x": 0.53,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Kỹ năng",
+      "key": "E",
+      "x": 0.4,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Bản đồ",
+      "key": "M",
+      "x": 0.1,
+      "y": 0.18
+    }
+  ]
+}

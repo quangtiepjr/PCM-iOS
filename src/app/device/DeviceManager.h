@@ -20,6 +20,7 @@
 
 #include <atomic>
 
+#include "AppleSupport.h"
 #include "DeviceInfo.h"
 
 namespace pcm {
@@ -58,6 +59,7 @@ private:
     void handleAdded(const QString& udid);
     void handleRemoved(const QString& udid);
     void reconcile();
+    void applyDeviceList(int error, const QSet<QString>& present, const AppleSupportStatus& st);
     void refreshBattery();
     void apply(const DeviceInfo& info);
 
@@ -73,6 +75,7 @@ private:
     QThreadPool pool_;
     bool subscribed_ = false;
     bool serviceWarned_ = false;
+    bool reconciling_ = false;  // a device-list query is running on a worker
     QHash<QString, bool> pairing_;  // udid -> pairing in progress (GUI thread only)
     mutable QMutex presentMutex_;
     QSet<QString> present_;         // mirror of devices_ keys for worker threads

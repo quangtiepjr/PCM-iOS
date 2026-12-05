@@ -1,0 +1,119 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Genshin Impact",
+  "app": "Genshin Impact — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "lockKey": "F1",
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.15,
+      "y": 0.72,
+      "radius": 0.12
+    },
+    {
+      "type": "mouselook",
+      "label": "Ngắm / camera",
+      "x": 0.62,
+      "y": 0.4,
+      "radius": 0.2,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "tap",
+      "label": "Đánh thường",
+      "key": "Mouse1",
+      "x": 0.89,
+      "y": 0.8
+    },
+    {
+      "type": "tap",
+      "label": "Kỹ năng nguyên tố",
+      "key": "E",
+      "x": 0.8,
+      "y": 0.87
+    },
+    {
+      "type": "tap",
+      "label": "Nộ (Burst)",
+      "key": "Q",
+      "x": 0.72,
+      "y": 0.8
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.93,
+      "y": 0.64
+    },
+    {
+      "type": "tap",
+      "label": "Chạy nước rút",
+      "key": "LeftShift",
+      "x": 0.97,
+      "y": 0.86
+    },
+    {
+      "type": "tap",
+      "label": "Nhân vật 1",
+      "key": "1",
+      "x": 0.93,
+      "y": 0.24
+    },
+    {
+      "type": "tap",
+      "label": "Nhân vật 2",
+      "key": "2",
+      "x": 0.93,
+      "y": 0.33
+    },
+    {
+      "type": "tap",
+      "label": "Nhân vật 3",
+      "key": "3",
+      "x": 0.93,
+      "y": 0.42
+    },
+    {
+      "type": "tap",
+      "label": "Nhân vật 4",
+      "key": "4",
+      "x": 0.93,
+      "y": 0.51
+    },
+    {
+      "type": "tap",
+      "label": "Nhặt / tương tác",
+      "key": "F",
+      "x": 0.68,
+      "y": 0.55
+    },
+    {
+      "type": "tap",
+      "label": "Bản đồ",
+      "key": "M",
+      "x": 0.1,
+      "y": 0.15
+    },
+    {
+      "type": "tap",
+      "label": "Túi đồ",
+      "key": "B",
+      "x": 0.8,
+      "y": 0.06
+    },
+    {
+      "type": "tap",
+      "label": "Menu Paimon",
+      "key": "Escape",
+      "x": 0.04,
+      "y": 0.06
+    }
+  ]
+}

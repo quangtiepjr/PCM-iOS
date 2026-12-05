@@ -12,11 +12,13 @@
 #include "AppSettings.h"
 #include "CrashHandler.h"
 #include "core/Log.h"
+#include "perf/SystemTuning.h"
+#include "perf/UiWatchdog.h"
 #include "ui/MainWindow.h"
 #include "ui/Theme.h"
 
 #ifndef PCM_VERSION
-#define PCM_VERSION "0.9.0"
+#define PCM_VERSION "0.10.0"
 #endif
 
 int main(int argc, char* argv[]) {
@@ -37,6 +39,7 @@ int main(int argc, char* argv[]) {
     const pcm::AppSettings boot = pcm::AppSettings::load();
     pcm::log::init(pcm::AppSettings::logDir().toStdString(), boot.verboseLog || app.arguments().contains("--verbose"));
     PCM_INFO("app", "PCM-iOS {} starting", PCM_VERSION);
+    pcm::sys::disableBackgroundThrottling();
 
     pcm::ui::applyTheme(boot.theme);
 
@@ -47,6 +50,7 @@ int main(int argc, char* argv[]) {
     }
     pcm::ui::MainWindow window(&controller);
     window.show();
+    pcm::UiWatchdog::start();
 
     // CI/installer check: start every module, then exit cleanly. A missing DLL
     // makes the process fail before reaching this point.
@@ -58,6 +62,7 @@ int main(int argc, char* argv[]) {
     }
 
     const int rc = app.exec();
+    pcm::UiWatchdog::stop();
     PCM_INFO("app", "exit {}", rc);
     pcm::log::shutdown();
     return rc;

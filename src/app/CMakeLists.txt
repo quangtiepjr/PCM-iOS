@@ -31,6 +31,9 @@ set(PCM_APP_SOURCES
     control/WdaBackend.cpp      control/WdaBackend.h
     mapping/KeyMapStore.cpp  mapping/KeyMapStore.h
     perf/PerfMonitor.cpp     perf/PerfMonitor.h
+    perf/SystemTuning.cpp    perf/SystemTuning.h
+    perf/UiWatchdog.cpp      perf/UiWatchdog.h
+    mapping/OverlayBuilder.cpp mapping/OverlayBuilder.h
     ui/Theme.cpp             ui/Theme.h
     ui/Widgets.cpp           ui/Widgets.h
     ui/Pages.h
@@ -41,6 +44,7 @@ set(PCM_APP_SOURCES
     ui/KeyMappingPage.cpp
     ui/PerformancePage.cpp
     ui/SettingsPage.cpp
+    ui/AboutPage.cpp
     ui/MainWindow.cpp        ui/MainWindow.h
     resources/pcm-ios.rc
 )
@@ -71,8 +75,15 @@ target_link_libraries(PCM-iOS PRIVATE
     Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
     PcmFFmpeg::avcodec PcmFFmpeg::avutil
     Libimobiledevice::imobiledevice
-    d3d11 dxgi d3dcompiler
+    d3d11 dxgi d3dcompiler d2d1 dwrite avrt
     setupapi dbghelp winmm psapi ws2_32)
+
+# Release builds ship PCM-iOS.pdb next to the exe so the UI watchdog and crash
+# reports can name functions (/Z7 keeps Ninja's parallel compiles PDB-free).
+if(MSVC)
+    target_compile_options(PCM-iOS PRIVATE $<$<CONFIG:Release>:/Z7>)
+    target_link_options(PCM-iOS PRIVATE $<$<CONFIG:Release>:/DEBUG:FULL /OPT:REF /OPT:ICF>)
+endif()
 if(PCM_ENABLE_WINRT_BLE)
     target_link_libraries(PCM-iOS PRIVATE windowsapp)
 endif()
@@ -94,6 +105,9 @@ add_custom_command(TARGET PCM-iOS POST_BUILD
 set(CMAKE_INSTALL_BINDIR bin)
 include(GNUInstallDirs)
 install(TARGETS PCM-iOS RUNTIME DESTINATION bin)
+if(MSVC)
+    install(FILES $<TARGET_PDB_FILE:PCM-iOS> DESTINATION bin OPTIONAL)
+endif()
 install(DIRECTORY ${PROJECT_SOURCE_DIR}/profiles DESTINATION bin)
 install(FILES
     ${PROJECT_SOURCE_DIR}/README.md

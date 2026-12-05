@@ -29,8 +29,8 @@ Kết quả:
 
 ```
 build\release\src\app\PCM-iOS.exe
-build\release\PCM-iOS-0.9.0-win64.zip    ← gói portable (giải nén là chạy)
-build\release\PCM-iOS-0.9.0-win64.exe    ← bộ cài NSIS (nếu có makensis)
+build\release\PCM-iOS-<phiên bản>-win64.zip    ← gói portable (giải nén là chạy)
+build\release\PCM-iOS-<phiên bản>-win64.exe    ← bộ cài NSIS (nếu có makensis)
 ```
 
 ## 3. Build thủ công bằng CMake

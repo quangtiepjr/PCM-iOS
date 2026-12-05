@@ -23,6 +23,7 @@ InputRouter::InputRouter(QObject* parent) : QObject(parent) {
     tick_.setInterval(4);
     tick_.setTimerType(Qt::PreciseTimer);
     connect(&tick_, &QTimer::timeout, this, &InputRouter::tick);
+    warnClock_.start();
     longPress_.setSingleShot(true);
     longPress_.setInterval(650);
     connect(&longPress_, &QTimer::timeout, this, [this] {
@@ -63,8 +64,9 @@ void InputRouter::setProfile(const mapping::Profile& p) {
         if (m.type == mapping::MappingType::Joystick || m.type == mapping::MappingType::MouseLook) ++needed;
     const int max = backend_ ? backend_->capabilities().maxTouches : 0;
     if (needed > 1 && max < 2)
-        emit mappingWarning(tr("Profile \"%1\" dùng joystick và camera cùng lúc, nhưng backend hiện tại chỉ có %2 điểm chạm. "
-                               "Hai thao tác sẽ không chạy song song.")
+        emit mappingWarning(tr("Profile \"%1\": backend hiện tại chỉ có %2 điểm chạm (Bluetooth). Nút hành động "
+                               "(bắn, nhảy, kỹ năng…) mượn ngón của joystick/camera rồi trả lại; joystick và camera "
+                               "không chạy cùng lúc.")
                                 .arg(QString::fromStdString(p.name))
                                 .arg(max));
 }
@@ -78,9 +80,20 @@ void InputRouter::forwardTouch(const TouchCmd& c) {
     if (backend_) backend_->touch(c);
 }
 
+void InputRouter::flushWarnings() {
+    for (const auto& w : engine_.takeWarnings()) {
+        const QString msg = QString::fromStdString(w);
+        const qint64 now = warnClock_.elapsed();
+        auto it = warnedAt_.find(msg);
+        if (it != warnedAt_.end() && now - it.value() < 6000) continue;
+        warnedAt_[msg] = now;
+        emit mappingWarning(msg);
+    }
+}
+
 void InputRouter::tick() {
     engine_.tick(nowUs());
-    for (const auto& w : engine_.takeWarnings()) emit mappingWarning(QString::fromStdString(w));
+    flushWarnings();
     if (!engine_.hasPendingWork()) tick_.stop();
 }
 
@@ -101,9 +114,14 @@ void InputRouter::onPointerPressed(NormPoint p, Qt::MouseButton b) {
         emit calibrationPicked(p);
         return;
     }
-    if (mappingActive_ && engine_.onKey(mouseCode(b), true, nowUs())) {
-        if (engine_.hasPendingWork()) tick_.start();
-        return;
+    if (mappingActive_) {
+        engine_.onPointer(p);  // skills and move-to-cursor aim at the click
+        const bool used = engine_.onKey(mouseCode(b), true, nowUs());
+        flushWarnings();
+        if (used) {
+            if (engine_.hasPendingWork()) tick_.start();
+            return;
+        }
     }
     if (!backend_) return;
     switch (b) {
@@ -130,6 +148,10 @@ void InputRouter::onPointerPressed(NormPoint p, Qt::MouseButton b) {
 
 void InputRouter::onPointerMoved(NormPoint p, bool buttonsDown) {
     if (!backend_) return;
+    if (mappingActive_ && engine_.onPointer(p)) {  // a held skill / move / free look follows the cursor
+        flushWarnings();
+        return;
+    }
     if (leftDown_ && buttonsDown) {
         forwardTouch({TouchPhase::Move, kDirectSlot, p});
         return;
@@ -141,7 +163,12 @@ void InputRouter::onPointerMoved(NormPoint p, bool buttonsDown) {
 }
 
 void InputRouter::onPointerReleased(NormPoint p, Qt::MouseButton b) {
-    if (mappingActive_ && engine_.onKey(mouseCode(b), false, nowUs())) return;
+    if (mappingActive_) {
+        engine_.onPointer(p);
+        const bool used = engine_.onKey(mouseCode(b), false, nowUs());
+        flushWarnings();
+        if (used) return;
+    }
     if (b == Qt::LeftButton && leftDown_) {
         leftDown_ = false;
         forwardTouch({TouchPhase::Up, kDirectSlot, p});
@@ -156,6 +183,8 @@ void InputRouter::onWheel(NormPoint p, int vSteps, int hSteps) {
             used |= engine_.onKey(code, true, nowUs());
             engine_.onKey(code, false, nowUs());
         }
+        flushWarnings();
+        if (engine_.hasPendingWork()) tick_.start();  // pinch zoom runs on the tick
         if (used) return;
     }
     if (backend_) backend_->scroll(p, vSteps, hSteps);
@@ -164,9 +193,13 @@ void InputRouter::onWheel(NormPoint p, int vSteps, int hSteps) {
 void InputRouter::onKey(quint32 vk, quint32 scanCode, bool down, bool autoRepeat) {
     uint8_t usage = hid::fromWindowsVk(vk, scanCode);
     if (usage == 0) return;
+    if (mappingActive_ && engine_.lockKey() != 0 && usage == engine_.lockKey()) {
+        if (down && !autoRepeat) emit mouseLockToggleRequested();  // shooting mode on/off
+        return;
+    }
     if (mappingActive_ && engine_.onKey(usage, down, nowUs())) {
         if (engine_.hasPendingWork()) tick_.start();
-        for (const auto& w : engine_.takeWarnings()) emit mappingWarning(QString::fromStdString(w));
+        flushWarnings();
         return;
     }
     if (!backend_ || autoRepeat) return;  // iOS generates its own key repeat
@@ -185,11 +218,13 @@ void InputRouter::onRawMouse(int dx, int dy) {
     lookRemX_ = fx - ix;
     lookRemY_ = fy - iy;
     if (ix || iy) engine_.onMouseRelative(ix, iy, nowUs());
+    flushWarnings();
 }
 
 void InputRouter::onLockedButton(Qt::MouseButton b, bool down) {
     if (mappingActive_ && engine_.onKey(mouseCode(b), down, nowUs()))
         if (engine_.hasPendingWork()) tick_.start();
+    flushWarnings();
 }
 
 void InputRouter::onFocusLost() {

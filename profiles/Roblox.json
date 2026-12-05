@@ -1,0 +1,58 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Roblox",
+  "app": "Roblox — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "lockKey": "F1",
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.15,
+      "y": 0.72,
+      "radius": 0.12
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.89,
+      "y": 0.76
+    },
+    {
+      "type": "mouselook",
+      "label": "Ngắm / camera",
+      "x": 0.62,
+      "y": 0.4,
+      "radius": 0.2,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "zoom",
+      "label": "Zoom",
+      "key": "WheelUp",
+      "key2": "WheelDown",
+      "x": 0.5,
+      "y": 0.5,
+      "radius": 0.15
+    },
+    {
+      "type": "tap",
+      "label": "Menu",
+      "key": "Escape",
+      "x": 0.03,
+      "y": 0.06
+    },
+    {
+      "type": "tap",
+      "label": "Trò chuyện",
+      "key": "Slash",
+      "x": 0.08,
+      "y": 0.06
+    }
+  ]
+}

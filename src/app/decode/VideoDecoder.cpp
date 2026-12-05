@@ -4,6 +4,8 @@
 #define NOMINMAX
 #endif
 #include <d3d11.h>
+#include <windows.h>
+#include <avrt.h>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -190,6 +192,9 @@ DecodeWorker::Stats DecodeWorker::stats() {
 void DecodeWorker::run() {
 #ifdef _WIN32
     SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
+    // MMCSS: decoding keeps pace while the window is in the background.
+    DWORD mmTask = 0;
+    const HANDLE mm = AvSetMmThreadCharacteristicsW(L"Games", &mmTask);
 #endif
     VideoDecoder dec;
     int consecutiveErrors = 0;
@@ -247,6 +252,9 @@ void DecodeWorker::run() {
         }
     }
     dec.close();
+#ifdef _WIN32
+    if (mm) AvRevertMmThreadCharacteristics(mm);
+#endif
 }
 
 }  // namespace pcm

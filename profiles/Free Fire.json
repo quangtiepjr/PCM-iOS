@@ -1,0 +1,126 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Free Fire",
+  "app": "Free Fire / Free Fire MAX — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "lockKey": "F1",
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.15,
+      "y": 0.68,
+      "radius": 0.12
+    },
+    {
+      "type": "mouselook",
+      "label": "Ngắm / camera",
+      "x": 0.62,
+      "y": 0.4,
+      "radius": 0.18,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "tap",
+      "label": "Bắn",
+      "key": "Mouse1",
+      "x": 0.86,
+      "y": 0.62
+    },
+    {
+      "type": "tap",
+      "label": "Ngắm scope",
+      "key": "Mouse2",
+      "x": 0.93,
+      "y": 0.48
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.93,
+      "y": 0.74
+    },
+    {
+      "type": "tap",
+      "label": "Ngồi",
+      "key": "C",
+      "x": 0.87,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Nằm",
+      "key": "Z",
+      "x": 0.95,
+      "y": 0.86
+    },
+    {
+      "type": "tap",
+      "label": "Nạp đạn",
+      "key": "R",
+      "x": 0.79,
+      "y": 0.85
+    },
+    {
+      "type": "tap",
+      "label": "Keo tường",
+      "key": "Q",
+      "x": 0.79,
+      "y": 0.68
+    },
+    {
+      "type": "tap",
+      "label": "Hồi máu",
+      "key": "H",
+      "x": 0.58,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Lựu đạn",
+      "key": "G",
+      "x": 0.7,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Súng 1",
+      "key": "1",
+      "x": 0.4,
+      "y": 0.91
+    },
+    {
+      "type": "tap",
+      "label": "Súng 2",
+      "key": "2",
+      "x": 0.49,
+      "y": 0.91
+    },
+    {
+      "type": "tap",
+      "label": "Nhặt đồ",
+      "key": "F",
+      "x": 0.66,
+      "y": 0.52
+    },
+    {
+      "type": "tap",
+      "label": "Ba lô",
+      "key": "Tab",
+      "x": 0.3,
+      "y": 0.07
+    },
+    {
+      "type": "tap",
+      "label": "Bản đồ",
+      "key": "M",
+      "x": 0.92,
+      "y": 0.13
+    }
+  ]
+}

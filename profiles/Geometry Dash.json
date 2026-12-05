@@ -1,0 +1,36 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Geometry Dash",
+  "app": "Geometry Dash — giữ phím để nhảy liên tục — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "mappings": [
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.5,
+      "y": 0.6
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Up",
+      "x": 0.5,
+      "y": 0.6
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "W",
+      "x": 0.5,
+      "y": 0.6
+    },
+    {
+      "type": "tap",
+      "label": "Tạm dừng",
+      "key": "Escape",
+      "x": 0.95,
+      "y": 0.06
+    }
+  ]
+}

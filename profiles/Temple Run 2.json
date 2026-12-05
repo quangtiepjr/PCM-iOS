@@ -1,0 +1,107 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Temple Run 2",
+  "app": "Temple Run 2 (nghiêng máy không giả lập được) — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": false,
+  "mappings": [
+    {
+      "type": "swipe",
+      "label": "Rẽ trái",
+      "key": "Left",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.2,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Rẽ phải",
+      "key": "Right",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.8,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Nhảy",
+      "key": "Up",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.35,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Trượt",
+      "key": "Down",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.85,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Rẽ trái",
+      "key": "A",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.2,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Rẽ phải",
+      "key": "D",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.8,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Nhảy",
+      "key": "W",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.35,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Trượt",
+      "key": "S",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.85,
+      "durationMs": 90
+    },
+    {
+      "type": "macro",
+      "label": "Năng lực (chạm đúp)",
+      "key": "Space",
+      "steps": [
+        {
+          "x": 0.5,
+          "y": 0.5,
+          "holdMs": 30,
+          "delayMs": 60
+        },
+        {
+          "x": 0.5,
+          "y": 0.5,
+          "holdMs": 30,
+          "delayMs": 0
+        }
+      ]
+    }
+  ]
+}

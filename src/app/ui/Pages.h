@@ -1,9 +1,10 @@
-// UI Module: the seven main areas of PCM-iOS.
+// UI Module: the main areas of PCM-iOS (seven work pages + About & Credits).
 #pragma once
 
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QListWidget>
@@ -66,16 +67,20 @@ public:
     VideoWidget* video() const { return video_; }
     QWidget* controlStrip() const { return strip_; }
     void refreshProfiles();
+    void focusVideo();
 
 signals:
     void fullscreenRequested();
     void sendTextRequested();
 
+protected:
+    void showEvent(QShowEvent* e) override;
+
 private:
     AppController* c_;
     VideoWidget* video_;
     QWidget* strip_;
-    QPushButton *startBtn_, *gamingBtn_, *lockBtn_, *mapBtn_;
+    QPushButton *startBtn_, *gamingBtn_, *lockBtn_, *mapBtn_, *hintsBtn_;
     QComboBox* profiles_;
     QLabel* overlay_;
     QLabel* hint_;
@@ -110,23 +115,38 @@ public:
 private:
     void loadProfile(const QString& name);
     void saveProfile();
+    void addMapping(mapping::MappingType t, control::NormPoint p);
     void selectMapping(int index);
     void syncEditorFromMapping();
     void syncMappingFromEditor();
+    void updateFieldVisibility(mapping::MappingType t);
+    QString stepsText(const mapping::Mapping& m) const;
+    void parseSteps(const QString& text, mapping::Mapping& m) const;
     AppController* c_;
     QListWidget* list_;
     MapCanvas* canvas_;
     mapping::Profile profile_;
     int selected_ = -1;
     bool loading_ = false;
+    QFormLayout* form_;
     QComboBox* type_;
     QLineEdit* label_;
-    KeyCaptureButton *key_, *up_, *down_, *left_, *right_;
+    KeyCaptureButton *key_, *key2_, *up_, *down_, *left_, *right_, *lockKey_;
     QDoubleSpinBox *radius_, *sens_;
     QSpinBox *duration_, *interval_;
+    QLineEdit* steps_;
+    QPushButton *pickEnd_, *pickOrigin_, *recordMacro_;
     QLineEdit* appHint_;
     QCheckBox* landscape_;
+    QCheckBox* showHints_;
+    QSlider* hintOpacity_;
     QLabel* hint_;
+};
+
+class AboutPage : public QWidget {
+    Q_OBJECT
+public:
+    explicit AboutPage(QWidget* parent = nullptr);
 };
 
 class PerformancePage : public QWidget {

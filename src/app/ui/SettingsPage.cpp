@@ -112,8 +112,8 @@ SettingsPage::SettingsPage(AppController* c, QWidget* parent) : QWidget(parent),
 
     auto* about = makeCard(tr("Giới thiệu"), &b);
     b->addWidget(new QLabel(tr("PCM-iOS %1 — PC Mirroring for iOS").arg(QApplication::applicationVersion())));
-    b->addWidget(mutedLabel(tr("Dùng Qt 6, FFmpeg (LGPL), libimobiledevice/libusbmuxd/libplist (LGPL-2.1), spdlog. "
-                               "Danh sách giấy phép: THIRD_PARTY_NOTICES.md. Không thu thập dữ liệu, không gửi gì ra Internet.")));
+    b->addWidget(mutedLabel(tr("Tác giả, credits và giấy phép: trang \"Giới thiệu & Credits\" ở thanh bên. "
+                               "Không thu thập dữ liệu, không gửi gì ra Internet.")));
     root->addWidget(about);
 
     auto* applyBtn = new QPushButton(tr("Áp dụng"));

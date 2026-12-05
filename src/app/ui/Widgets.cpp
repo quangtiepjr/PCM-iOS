@@ -2,6 +2,7 @@
 
 #include <QKeyEvent>
 #include <QMouseEvent>
+#include <QWheelEvent>
 #include <QPainter>
 #include <QPainterPath>
 #include <QScrollArea>
@@ -110,6 +111,7 @@ KeyCaptureButton::KeyCaptureButton(QWidget* parent) : QPushButton(parent) {
     setFocusPolicy(Qt::StrongFocus);
     setMinimumWidth(110);
     setCode(0);
+    setToolTip(tr("Bấm rồi nhấn phím, nút chuột hoặc lăn chuột. Ctrl+Backspace để bỏ gán."));
     connect(this, &QPushButton::clicked, this, [this] {
         capturing_ = true;
         setText(tr("Nhấn phím…"));
@@ -154,6 +156,16 @@ void KeyCaptureButton::mousePressEvent(QMouseEvent* e) {
         case Qt::ForwardButton: finish(hid::kMouseX2); break;
         default: break;
     }
+}
+
+void KeyCaptureButton::wheelEvent(QWheelEvent* e) {
+    if (!capturing_) {
+        QPushButton::wheelEvent(e);
+        return;
+    }
+    const int dy = e->angleDelta().y();
+    if (dy != 0) finish(dy > 0 ? hid::kWheelUp : hid::kWheelDown);
+    e->accept();
 }
 
 void KeyCaptureButton::focusOutEvent(QFocusEvent* e) {

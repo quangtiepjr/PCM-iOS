@@ -1,0 +1,68 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Among Us",
+  "app": "Among Us (điều khiển Joystick) — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.13,
+      "y": 0.75,
+      "radius": 0.13
+    },
+    {
+      "type": "tap",
+      "label": "Dùng",
+      "key": "E",
+      "x": 0.9,
+      "y": 0.85
+    },
+    {
+      "type": "tap",
+      "label": "Báo cáo",
+      "key": "R",
+      "x": 0.9,
+      "y": 0.63
+    },
+    {
+      "type": "tap",
+      "label": "Giết",
+      "key": "Q",
+      "x": 0.76,
+      "y": 0.85
+    },
+    {
+      "type": "tap",
+      "label": "Phá hoại",
+      "key": "F",
+      "x": 0.76,
+      "y": 0.63
+    },
+    {
+      "type": "tap",
+      "label": "Bản đồ",
+      "key": "Tab",
+      "x": 0.93,
+      "y": 0.13
+    },
+    {
+      "type": "tap",
+      "label": "Trò chuyện",
+      "key": "C",
+      "x": 0.83,
+      "y": 0.06
+    },
+    {
+      "type": "tap",
+      "label": "Cài đặt",
+      "key": "Escape",
+      "x": 0.97,
+      "y": 0.06
+    }
+  ]
+}

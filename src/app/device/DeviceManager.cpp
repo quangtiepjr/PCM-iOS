@@ -4,6 +4,7 @@
 #include <QPointer>
 #include <QSet>
 #include <QThread>
+#include <QThreadPool>
 
 #include "AppleSupport.h"
 #include "IosHandles.h"
@@ -116,14 +117,40 @@ void DeviceManager::eventCallback(const idevice_event_t* event, void* userData) 
 }
 
 void DeviceManager::reconcile() {
-    idevice_info_t* list = nullptr;
-    int count = 0;
-    const idevice_error_t e = idevice_get_device_list_extended(&list, &count);
-    if (e != IDEVICE_E_SUCCESS) {
+    // usbmuxd can be slow to answer (busy Apple Mobile Device Service, another
+    // tool talking to the phone): ask from a worker so the UI never waits.
+    if (reconciling_ || stopping_.load()) return;
+    reconciling_ = true;
+    QPointer<DeviceManager> self(this);
+    QThreadPool::globalInstance()->start([self] {
+        idevice_info_t* list = nullptr;
+        int count = 0;
+        const idevice_error_t e = idevice_get_device_list_extended(&list, &count);
+        QSet<QString> present;
+        AppleSupportStatus st;
+        if (e == IDEVICE_E_SUCCESS) {
+            for (int i = 0; i < count; ++i) {
+                if (!list[i] || !list[i]->udid) continue;
+                if (list[i]->conn_type != CONNECTION_USBMUXD) continue;
+                present.insert(QString::fromUtf8(list[i]->udid));
+            }
+            idevice_device_list_extended_free(list);
+        } else {
+            st = checkAppleSupport();
+        }
+        QMetaObject::invokeMethod(qApp, [self, e, present, st] {
+            if (self) self->applyDeviceList(static_cast<int>(e), present, st);
+        });
+    });
+}
+
+void DeviceManager::applyDeviceList(int error, const QSet<QString>& present, const AppleSupportStatus& st) {
+    reconciling_ = false;
+    if (stopping_.load()) return;
+    if (error != IDEVICE_E_SUCCESS) {
         // usbmuxd (Apple Mobile Device Service) not reachable.
         if (!serviceWarned_) {
-            const auto st = checkAppleSupport();
-            PCM_WARN(kLog, "device list failed ({}), {}", static_cast<int>(e), st.detail.toStdString());
+            PCM_WARN(kLog, "device list failed ({}), {}", error, st.detail.toStdString());
             emit serviceProblem(st.detail);
             serviceWarned_ = true;
         }
@@ -131,13 +158,6 @@ void DeviceManager::reconcile() {
         return;
     }
     serviceWarned_ = false;
-    QSet<QString> present;
-    for (int i = 0; i < count; ++i) {
-        if (!list[i] || !list[i]->udid) continue;
-        if (list[i]->conn_type != CONNECTION_USBMUXD) continue;
-        present.insert(QString::fromUtf8(list[i]->udid));
-    }
-    idevice_device_list_extended_free(list);
     for (const auto& udid : present)
         if (!devices_.contains(udid)) handleAdded(udid);
     for (const auto& udid : devices_.keys())

@@ -24,6 +24,7 @@ enum class Glyph : ushort {
     Lock = 0xE72E,
     Back = 0xE72B,
     Apps = 0xE71D,
+    Info = 0xE946,
 };
 
 // "system" | "light" | "dark"

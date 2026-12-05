@@ -65,6 +65,9 @@ public slots:
     void setMouseLock(bool on);
     void runLatencyTest();
     void startCalibration();
+    void setOverlayKeys(bool on);       // key hints over the video
+    void setOverlayOpacity(int percent);
+    void refreshOverlay();
 
 signals:
     void mirroringChanged(bool on);
@@ -77,6 +80,7 @@ signals:
     void latencyTestFinished(const QString& summary);
     void screenshotSaved(const QString& path);
     void calibrationResult(double countsPerPoint);
+    void overlayKeysChanged(bool on);
 
 private:
     proto::StreamConfig streamConfig() const;

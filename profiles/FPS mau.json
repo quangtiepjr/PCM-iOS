@@ -1,16 +1,80 @@
 {
   "format": "pcm-keymap/1",
   "name": "FPS mau",
-  "app": "Mẫu cho game bắn súng góc nhìn thứ nhất (cần backend đa chạm để chạy song song)",
+  "app": "Mẫu chung cho game bắn súng (chỉnh lại theo game)",
   "landscape": true,
+  "lockKey": "F1",
   "mappings": [
-    { "type": "joystick", "label": "Di chuyển", "up": "W", "down": "S", "left": "A", "right": "D", "x": 0.15, "y": 0.70, "radius": 0.11 },
-    { "type": "mouselook", "label": "Camera", "x": 0.66, "y": 0.42, "radius": 0.16, "sensitivity": 1.0 },
-    { "type": "tap", "label": "Bắn", "key": "Mouse1", "x": 0.86, "y": 0.62 },
-    { "type": "tap", "label": "Ngắm", "key": "Mouse2", "x": 0.93, "y": 0.45 },
-    { "type": "tap", "label": "Nhảy", "key": "Space", "x": 0.92, "y": 0.80 },
-    { "type": "tap", "label": "Ngồi", "key": "C", "x": 0.82, "y": 0.88 },
-    { "type": "tap", "label": "Nạp đạn", "key": "R", "x": 0.74, "y": 0.90 },
-    { "type": "repeat", "label": "Nhặt đồ", "key": "F", "x": 0.60, "y": 0.55, "intervalMs": 120 }
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.15,
+      "y": 0.7,
+      "radius": 0.11
+    },
+    {
+      "type": "mouselook",
+      "label": "Ngắm / camera",
+      "x": 0.66,
+      "y": 0.42,
+      "radius": 0.16,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "tap",
+      "label": "Bắn",
+      "key": "Mouse1",
+      "x": 0.86,
+      "y": 0.62
+    },
+    {
+      "type": "tap",
+      "label": "Ngắm",
+      "key": "Mouse2",
+      "x": 0.93,
+      "y": 0.45
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.92,
+      "y": 0.8
+    },
+    {
+      "type": "tap",
+      "label": "Ngồi",
+      "key": "C",
+      "x": 0.82,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Nạp đạn",
+      "key": "R",
+      "x": 0.74,
+      "y": 0.9
+    },
+    {
+      "type": "freelook",
+      "label": "Nhìn tự do",
+      "key": "LeftAlt",
+      "x": 0.78,
+      "y": 0.25,
+      "radius": 0.12,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "repeat",
+      "label": "Nhặt đồ",
+      "key": "F",
+      "x": 0.6,
+      "y": 0.55,
+      "intervalMs": 120
+    }
   ]
 }

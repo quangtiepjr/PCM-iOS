@@ -1,5 +1,6 @@
 #include "D3D11Renderer.h"
 
+#include <avrt.h>
 #include <d3d11_4.h>
 #include <d3dcompiler.h>
 
@@ -63,7 +64,9 @@ void D3D11Renderer::lockCallback(void* ctx) { static_cast<std::recursive_mutex*>
 void D3D11Renderer::unlockCallback(void* ctx) { static_cast<std::recursive_mutex*>(ctx)->unlock(); }
 
 bool D3D11Renderer::initialize(HWND hwnd, int width, int height, std::string* error) {
+    hwnd_ = hwnd;
     if (!createDevice(error) || !createSwapChain(hwnd, width, height, error) || !createPipeline(error)) return false;
+    if (!createOverlayResources()) PCM_WARN(kLog, "Direct2D unavailable: key hints will not be drawn over the video");
     clientW_ = std::max(1, width);
     clientH_ = std::max(1, height);
     createRenderTarget();
@@ -93,7 +96,7 @@ void D3D11Renderer::shutdown() {
         CloseHandle(waitable_);
         waitable_ = nullptr;
     }
-    rtv_.Reset();
+    releaseRenderTarget();
     swap_.Reset();
 }
 
@@ -210,7 +213,113 @@ bool D3D11Renderer::createPipeline(std::string* error) {
 
 void D3D11Renderer::createRenderTarget() {
     ComPtr<ID3D11Texture2D> back;
-    if (SUCCEEDED(swap_->GetBuffer(0, IID_PPV_ARGS(&back)))) device_->CreateRenderTargetView(back.Get(), nullptr, &rtv_);
+    if (FAILED(swap_->GetBuffer(0, IID_PPV_ARGS(&back)))) return;
+    device_->CreateRenderTargetView(back.Get(), nullptr, &rtv_);
+    if (!d2d_) return;
+    // Buffer 0 always names the current back buffer of a D3D11 flip-model chain.
+    ComPtr<IDXGISurface> surface;
+    if (FAILED(back.As(&surface))) return;
+    const D2D1_BITMAP_PROPERTIES1 bp =
+        D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_TARGET | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+                                D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM, D2D1_ALPHA_MODE_IGNORE));
+    if (FAILED(d2d_->CreateBitmapFromDxgiSurface(surface.Get(), &bp, &d2dTarget_))) d2dTarget_.Reset();
+}
+
+void D3D11Renderer::releaseRenderTarget() {
+    // Every reference to the back buffers must go before ResizeBuffers.
+    if (ctx_) ctx_->OMSetRenderTargets(0, nullptr, nullptr);
+    if (d2d_) d2d_->SetTarget(nullptr);
+    d2dTarget_.Reset();
+    rtv_.Reset();
+    if (ctx_) ctx_->Flush();
+}
+
+bool D3D11Renderer::createOverlayResources() {
+    D2D1_FACTORY_OPTIONS fo{};
+    if (FAILED(D2D1CreateFactory(D2D1_FACTORY_TYPE_MULTI_THREADED, __uuidof(ID2D1Factory1), &fo,
+                                 reinterpret_cast<void**>(d2dFactory_.GetAddressOf()))))
+        return false;
+    ComPtr<IDXGIDevice> dxgi;
+    if (FAILED(device_.As(&dxgi)) || FAILED(d2dFactory_->CreateDevice(dxgi.Get(), &d2dDevice_)) ||
+        FAILED(d2dDevice_->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, &d2d_)) ||
+        FAILED(d2d_->CreateSolidColorBrush(D2D1::ColorF(1.f, 1.f, 1.f, 1.f), &d2dBrush_)) ||
+        FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory),
+                                   reinterpret_cast<IUnknown**>(dwrite_.GetAddressOf())))) {
+        d2d_.Reset();
+        return false;
+    }
+    d2d_->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
+    return true;
+}
+
+void D3D11Renderer::setOverlay(std::vector<OverlayItem> items, float opacity, bool visible) {
+    {
+        std::lock_guard<std::mutex> lk(overlayMutex_);
+        overlay_ = std::move(items);
+        overlayOpacity_ = std::clamp(opacity, 0.f, 1.f);
+        overlayVisible_ = visible;
+    }
+    requestRedraw();
+}
+
+void D3D11Renderer::drawOverlay() {
+    if (!d2d_ || !d2dTarget_ || !hasFrame_) return;
+    std::vector<OverlayItem> items;
+    float opacity = 0;
+    {
+        std::lock_guard<std::mutex> lk(overlayMutex_);
+        if (!overlayVisible_ || overlay_.empty() || overlayOpacity_ <= 0.f) return;
+        items = overlay_;
+        opacity = overlayOpacity_;
+    }
+    const VideoRect vr = computeRect(clientW_, clientH_);
+    if (vr.w <= 1 || vr.h <= 1) return;
+    const float fs = std::clamp(vr.h * 0.026f, 10.f, 22.f);
+    if (!textFormat_ || std::fabs(fs - textSize_) > 0.5f) {
+        textFormat_.Reset();
+        if (SUCCEEDED(dwrite_->CreateTextFormat(L"Segoe UI", nullptr, DWRITE_FONT_WEIGHT_SEMI_BOLD,
+                                                DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, fs, L"",
+                                                &textFormat_))) {
+            textFormat_->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_CENTER);
+            textFormat_->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);
+            textFormat_->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);
+        }
+        textSize_ = fs;
+    }
+    d2d_->SetTarget(d2dTarget_.Get());
+    d2d_->BeginDraw();
+    for (const auto& it : items) {
+        const float cx = vr.x + it.x * vr.w + it.dx * vr.h;
+        const float cy = vr.y + it.y * vr.h + it.dy * vr.h;
+        if (it.ring > 0.f) {
+            const float r = it.ring * vr.h;
+            d2dBrush_->SetColor(D2D1::ColorF(1.f, 1.f, 1.f, 0.5f * opacity));
+            d2d_->DrawEllipse(D2D1::Ellipse(D2D1::Point2F(cx, cy), r, r), d2dBrush_.Get(), 2.f);
+        }
+        if (!it.text.empty() && textFormat_) {
+            const float w = std::max(fs * 1.9f, fs * 0.62f * static_cast<float>(it.text.size()) + fs * 0.9f);
+            const float h = fs * 1.55f;
+            const D2D1_ROUNDED_RECT box =
+                D2D1::RoundedRect(D2D1::RectF(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2), h / 2, h / 2);
+            d2dBrush_->SetColor(D2D1::ColorF(0.f, 0.f, 0.f, 0.55f * opacity));
+            d2d_->FillRoundedRectangle(box, d2dBrush_.Get());
+            d2dBrush_->SetColor(D2D1::ColorF(1.f, 1.f, 1.f, 0.85f * opacity));
+            d2d_->DrawRoundedRectangle(box, d2dBrush_.Get(), 1.f);
+            d2d_->DrawText(it.text.c_str(), static_cast<UINT32>(it.text.size()), textFormat_.Get(), box.rect,
+                           d2dBrush_.Get());
+        }
+    }
+    const HRESULT hr = d2d_->EndDraw();
+    if (hr == D2DERR_RECREATE_TARGET) {
+        d2d_->SetTarget(nullptr);
+        d2dTarget_.Reset();
+        PCM_WARN(kLog, "Direct2D target lost; key hints will return after the next resize");
+    }
+}
+
+bool D3D11Renderer::windowMinimized() const {
+    const HWND root = hwnd_ ? GetAncestor(hwnd_, GA_ROOT) : nullptr;
+    return root && IsIconic(root);
 }
 
 // --------------------------------------------------------------------------
@@ -397,6 +506,8 @@ void D3D11Renderer::submit(const AVFrame* frame, const FrameMeta& meta) {
         }
         frameW_ = w;
         frameH_ = h;
+        lastFrameW_ = w;
+        lastFrameH_ = h;
         updateColor(frame->colorspace, frame->color_range, planar_);
         hasFrame_ = true;
         streamRotation_ = static_cast<int>(meta.rotation) & 3;
@@ -462,6 +573,13 @@ void D3D11Renderer::draw(ID3D11RenderTargetView* rtv, int tw, int th, bool lette
     D3D11_VIEWPORT vp{0, 0, static_cast<float>(tw), static_cast<float>(th), 0, 1};
     ctx_->RSSetViewports(1, &vp);
     ctx_->OMSetRenderTargets(1, &rtv, nullptr);
+    // Direct2D (key hints) shares this device: start from default pipeline state.
+    ctx_->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+    ctx_->OMSetDepthStencilState(nullptr, 0);
+    ctx_->RSSetState(nullptr);
+    ctx_->GSSetShader(nullptr, nullptr, 0);
+    ctx_->HSSetShader(nullptr, nullptr, 0);
+    ctx_->DSSetShader(nullptr, nullptr, 0);
     const UINT stride = sizeof(Vertex), offset = 0;
     ID3D11Buffer* vbs[] = {vb_.Get()};
     ctx_->IASetVertexBuffers(0, 1, vbs, &stride, &offset);
@@ -481,6 +599,12 @@ void D3D11Renderer::draw(ID3D11RenderTargetView* rtv, int tw, int th, bool lette
 }
 
 void D3D11Renderer::renderLoop() {
+    // MMCSS "Games": keeps presenting on time when the window is in the
+    // background and Windows throttles the process (laptops on battery).
+    DWORD mmTask = 0;
+    const HANDLE mm = AvSetMmThreadCharacteristicsW(L"Games", &mmTask);
+    bool deferredResize = false;
+    int deferredW = 0, deferredH = 0;
     for (;;) {
         bool frame = false, resize = false;
         int rw = 0, rh = 0;
@@ -502,6 +626,20 @@ void D3D11Renderer::renderLoop() {
             newFrame_ = redraw_ = resizePending_ = false;
             if (!frame && !redraw && !resize && !snap) continue;
         }
+        if (resize) {
+            deferredResize = true;
+            deferredW = rw;
+            deferredH = rh;
+        }
+        // Minimised: nothing is visible, so skip drawing and presenting (and the
+        // frame-latency wait, which would not be signalled) until restored.
+        if (windowMinimized()) {
+            if (snap) {
+                std::lock_guard<std::recursive_mutex> lk(devMutex_);
+                doSnapshot(std::move(snap));
+            }
+            continue;
+        }
         // Block until DXGI can take another frame *before* rendering, so the
         // picture we draw is the newest one when it reaches the screen.
         if (waitable_) WaitForSingleObjectEx(waitable_, 100, TRUE);
@@ -516,23 +654,23 @@ void D3D11Renderer::renderLoop() {
         const int64_t t0 = nowUs();
         {
             std::lock_guard<std::recursive_mutex> lk(devMutex_);
-            if (resize && rw > 0 && rh > 0) {
-                ctx_->OMSetRenderTargets(0, nullptr, nullptr);
-                rtv_.Reset();
-                ctx_->Flush();
-                const HRESULT hr = swap_->ResizeBuffers(0, static_cast<UINT>(rw), static_cast<UINT>(rh),
+            if (deferredResize && deferredW > 0 && deferredH > 0) {
+                releaseRenderTarget();
+                const HRESULT hr = swap_->ResizeBuffers(0, static_cast<UINT>(deferredW), static_cast<UINT>(deferredH),
                                                         DXGI_FORMAT_UNKNOWN, swapFlags_);
                 if (FAILED(hr)) PCM_ERROR(kLog, "ResizeBuffers failed 0x{}", static_cast<unsigned long>(hr));
-                clientW_ = rw;
-                clientH_ = rh;
+                clientW_ = deferredW;
+                clientH_ = deferredH;
                 createRenderTarget();
             }
+            deferredResize = false;
             if (rtv_) draw(rtv_.Get(), clientW_, clientH_, true);
             {
                 std::lock_guard<std::mutex> rl(rectMutex_);
                 rect_ = computeRect(clientW_, clientH_);
             }
-            if (snap) doSnapshot(std::move(snap));
+            if (snap) doSnapshot(std::move(snap));  // before the hints: snapshots show the game only
+            if (rtv_) drawOverlay();
         }
         const bool ll = lowLatency_.load();
         const UINT sync = ll ? 0u : 1u;
@@ -558,6 +696,7 @@ void D3D11Renderer::renderLoop() {
             }
         }
     }
+    if (mm) AvRevertMmThreadCharacteristics(mm);
 }
 
 void D3D11Renderer::doSnapshot(SnapshotCallback cb) {
@@ -624,11 +763,13 @@ void D3D11Renderer::resize(int width, int height) {
 }
 
 void D3D11Renderer::setUserRotation(int quarterTurns) {
+    // GUI thread: never wait for devMutex_. The render thread can hold it inside
+    // DXGI calls that send messages to this (window-owning) thread.
     userRotation_ = ((quarterTurns % 4) + 4) % 4;
     const int r = effectiveRotation();
-    std::lock_guard<std::recursive_mutex> lk(devMutex_);
-    dispW_ = (r & 1) ? frameH_ : frameW_;
-    dispH_ = (r & 1) ? frameW_ : frameH_;
+    const int w = lastFrameW_.load(), h = lastFrameH_.load();
+    dispW_ = (r & 1) ? h : w;
+    dispH_ = (r & 1) ? w : h;
     requestRedraw();
 }
 

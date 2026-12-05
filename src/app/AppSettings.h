@@ -42,6 +42,8 @@ struct AppSettings {
     int wdaPort = 8100;
     QString activeProfile;
     bool mappingEnabled = false;
+    bool overlayKeys = true;        // key hints over the video while Key Mapping is on
+    int overlayOpacity = 70;        // %
 
     static AppSettings load();
     void save() const;

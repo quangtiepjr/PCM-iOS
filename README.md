@@ -20,9 +20,9 @@ chuột, bàn phím, Key Mapping. Viết bằng C++20, Qt 6, Direct3D 11, FFmpeg
 | Phản chiếu | H.264 hoặc HEVC, độ phân giải gốc hoặc giới hạn cạnh dài, 30/60 FPS (120 nếu iPhone và ReplayKit cấp đủ), bitrate tùy chỉnh, tự xoay dọc/ngang, toàn màn hình, giải mã GPU D3D11VA không sao chép qua CPU. |
 | Theo dõi | FPS nhận/giải mã/hiển thị, bitrate, độ trễ chụp→hiển thị (đồng bộ đồng hồ qua cáp), thời gian giải mã/render, RTT, CPU, RAM, công cụ đo độ trễ chạm→hình thật. |
 | Điều khiển | Click = chạm, kéo = vuốt, cuộn chuột, chuột phải (giữ/quay lại/Home), bàn phím đầy đủ, Ctrl→⌘, gửi văn bản Unicode (tiếng Việt, emoji), phím tắt hệ thống. |
-| Key Mapping | Chạm, chạm lặp, vuốt, joystick WASD, camera bằng chuột (khóa chuột, raw input). Trình chỉnh trực quan trên ảnh chụp màn hình, lưu/nhập/xuất JSON theo từng game. |
-| Hiệu năng | Đa luồng tách biệt (nhận, giải mã, render, input), hàng đợi tối đa 2–4 khung có chính sách bỏ khung theo keyframe, swap chain flip-model độ trễ 1 khung, Gaming Mode (tearing, timer 1 ms, ưu tiên tiến trình), tự hạ/tăng chất lượng. |
-| Gỡ lỗi | Log xoay vòng, xem log trong app, sao chép thông tin chẩn đoán, minidump khi crash, nguồn phát giả lập không cần iPhone. |
+| Key Mapping | Kiểu trình giả lập (BlueStacks): chạm, chạm lặp, vuốt, D-pad, ngắm & xoay camera (F1 chế độ bắn), nhìn tự do (Alt), kỹ năng MOBA theo hướng chuột, chạy theo chuột phải, zoom, macro. Chữ phím hiện đè lên game. Profile sẵn cho PUBG Mobile, Free Fire, CoD Mobile, Minecraft, Roblox, Genshin, Liên Quân, Mobile Legends, Tốc Chiến, Brawl Stars, Clash Royale, Subway Surfers, Temple Run 2, Among Us, FC Mobile, Geometry Dash. Trình chỉnh trực quan, nhập/xuất JSON. |
+| Hiệu năng | Đa luồng tách biệt (nhận, giải mã, render, input), hàng đợi tối đa 2–4 khung có chính sách bỏ khung theo keyframe, swap chain flip-model độ trễ 1 khung, Gaming Mode (tearing, timer 1 ms, ưu tiên tiến trình), MMCSS và tắt EcoQoS để không bị Windows hãm khi chạy nền, tự hạ/tăng chất lượng. |
+| Gỡ lỗi | Log xoay vòng, xem log trong app, sao chép thông tin chẩn đoán, minidump khi crash, theo dõi UI bị treo (ghi call stack vào log), nguồn phát giả lập không cần iPhone. |
 
 ## Cấu trúc thư mục
 
@@ -73,6 +73,16 @@ PCM-iOS/
 | [docs/SECURITY.md](docs/SECURITY.md) | Quyền riêng tư và bảo mật |
 | [docs/TESTING.md](docs/TESTING.md) | Kiểm thử và đối chiếu tiêu chí nghiệm thu |
 | [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) | Xử lý sự cố, log, báo lỗi |
+
+## Credits
+
+* **Tác giả:** quangtiepjr — [github.com/quangtiepjr](https://github.com/quangtiepjr)
+* **Phát triển cùng Claude AI** (Anthropic) — [claude.ai](https://claude.ai). Claude cùng thiết kế kiến trúc, viết mã
+  nguồn, firmware, ứng dụng PCM Companion, hệ thống build và tài liệu.
+
+> “Nếu không có Claude AI, tôi đã không thể hoàn thành dự án này.” — quangtiepjr
+
+Trong ứng dụng: trang **Giới thiệu & Credits** ở thanh bên.
 
 ## Giấy phép
 

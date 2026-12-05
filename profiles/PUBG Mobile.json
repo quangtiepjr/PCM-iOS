@@ -1,0 +1,152 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "PUBG Mobile",
+  "app": "PUBG Mobile — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "lockKey": "F1",
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.17,
+      "y": 0.7,
+      "radius": 0.13
+    },
+    {
+      "type": "swipe",
+      "label": "Khóa chạy nhanh",
+      "key": "LeftShift",
+      "x": 0.17,
+      "y": 0.7,
+      "x2": 0.17,
+      "y2": 0.36,
+      "durationMs": 220
+    },
+    {
+      "type": "mouselook",
+      "label": "Ngắm / camera",
+      "x": 0.62,
+      "y": 0.42,
+      "radius": 0.18,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "tap",
+      "label": "Bắn",
+      "key": "Mouse1",
+      "x": 0.86,
+      "y": 0.58
+    },
+    {
+      "type": "tap",
+      "label": "Ngắm scope",
+      "key": "Mouse2",
+      "x": 0.92,
+      "y": 0.42
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.93,
+      "y": 0.72
+    },
+    {
+      "type": "tap",
+      "label": "Ngồi",
+      "key": "C",
+      "x": 0.86,
+      "y": 0.9
+    },
+    {
+      "type": "tap",
+      "label": "Nằm",
+      "key": "Z",
+      "x": 0.95,
+      "y": 0.9
+    },
+    {
+      "type": "tap",
+      "label": "Nạp đạn",
+      "key": "R",
+      "x": 0.77,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Nghiêng trái",
+      "key": "Q",
+      "x": 0.08,
+      "y": 0.38
+    },
+    {
+      "type": "tap",
+      "label": "Nghiêng phải",
+      "key": "E",
+      "x": 0.15,
+      "y": 0.38
+    },
+    {
+      "type": "freelook",
+      "label": "Nhìn tự do",
+      "key": "LeftAlt",
+      "x": 0.78,
+      "y": 0.25,
+      "radius": 0.12,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "tap",
+      "label": "Nhặt / mở cửa",
+      "key": "F",
+      "x": 0.64,
+      "y": 0.5
+    },
+    {
+      "type": "tap",
+      "label": "Súng 1",
+      "key": "1",
+      "x": 0.42,
+      "y": 0.89
+    },
+    {
+      "type": "tap",
+      "label": "Súng 2",
+      "key": "2",
+      "x": 0.53,
+      "y": 0.89
+    },
+    {
+      "type": "tap",
+      "label": "Lựu đạn",
+      "key": "G",
+      "x": 0.69,
+      "y": 0.89
+    },
+    {
+      "type": "tap",
+      "label": "Hồi máu",
+      "key": "H",
+      "x": 0.36,
+      "y": 0.89
+    },
+    {
+      "type": "tap",
+      "label": "Ba lô",
+      "key": "Tab",
+      "x": 0.28,
+      "y": 0.93
+    },
+    {
+      "type": "tap",
+      "label": "Bản đồ",
+      "key": "M",
+      "x": 0.92,
+      "y": 0.14
+    }
+  ]
+}

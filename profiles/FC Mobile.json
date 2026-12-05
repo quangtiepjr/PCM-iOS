@@ -1,0 +1,68 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "FC Mobile",
+  "app": "EA SPORTS FC Mobile — phím kiểu FIFA PC: mũi tên di chuyển, S chuyền, W chọc khe, D sút, A tạt, E chạy — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "Up",
+      "down": "Down",
+      "left": "Left",
+      "right": "Right",
+      "x": 0.14,
+      "y": 0.72,
+      "radius": 0.12
+    },
+    {
+      "type": "tap",
+      "label": "Sút",
+      "key": "D",
+      "x": 0.92,
+      "y": 0.72
+    },
+    {
+      "type": "tap",
+      "label": "Chuyền",
+      "key": "S",
+      "x": 0.82,
+      "y": 0.86
+    },
+    {
+      "type": "tap",
+      "label": "Chọc khe",
+      "key": "W",
+      "x": 0.81,
+      "y": 0.62
+    },
+    {
+      "type": "tap",
+      "label": "Tạt / lốp",
+      "key": "A",
+      "x": 0.92,
+      "y": 0.5
+    },
+    {
+      "type": "tap",
+      "label": "Chạy nhanh",
+      "key": "E",
+      "x": 0.7,
+      "y": 0.88
+    },
+    {
+      "type": "tap",
+      "label": "Đổi người",
+      "key": "Q",
+      "x": 0.82,
+      "y": 0.86
+    },
+    {
+      "type": "tap",
+      "label": "Tạm dừng",
+      "key": "Escape",
+      "x": 0.5,
+      "y": 0.05
+    }
+  ]
+}

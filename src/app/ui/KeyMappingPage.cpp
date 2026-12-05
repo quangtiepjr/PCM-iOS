@@ -1,15 +1,20 @@
 #include <QApplication>
 #include <QFileDialog>
+#include <QFontMetricsF>
 #include <QFormLayout>
+#include <QFrame>
 #include <QGridLayout>
 #include <QHBoxLayout>
 #include <QInputDialog>
 #include <QLineF>
+#include <QMenu>
 #include <QMessageBox>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPointer>
+#include <QRegularExpression>
 #include <QSplitter>
+#include <QToolButton>
 
 #include <algorithm>
 
@@ -21,11 +26,61 @@
 
 namespace pcm::ui {
 
-// Shows a snapshot of the iPhone screen with the profile's touch points; click
-// to select, drag to move, double-click on empty space to add a tap.
+using mapping::MappingType;
+
+namespace {
+struct TypeInfo {
+    MappingType type;
+    const char* name;  // editor list (index == MappingType value)
+    const char* help;
+};
+
+// Order must follow the MappingType enum.
+const TypeInfo kTypes[] = {
+    {MappingType::Tap, QT_TRANSLATE_NOOP("KeyMappingPage", "Chạm (giữ phím = giữ ngón)"),
+     QT_TRANSLATE_NOOP("KeyMappingPage", "Giữ phím = giữ ngón tại điểm. Dùng cho nút bắn, nhảy, nạp đạn, kỹ năng chạm.")},
+    {MappingType::RepeatTap, QT_TRANSLATE_NOOP("KeyMappingPage", "Chạm lặp"),
+     QT_TRANSLATE_NOOP("KeyMappingPage", "Giữ phím = chạm liên tục theo chu kỳ (bắn tự động, nhặt đồ, đánh thường).")},
+    {MappingType::Swipe, QT_TRANSLATE_NOOP("KeyMappingPage", "Vuốt"),
+     QT_TRANSLATE_NOOP("KeyMappingPage", "Nhấn phím = vuốt từ điểm đầu tới điểm cuối (bấm \"Chọn điểm cuối\").")},
+    {MappingType::Joystick, QT_TRANSLATE_NOOP("KeyMappingPage", "D-pad / Joystick"),
+     QT_TRANSLATE_NOOP("KeyMappingPage", "4 phím đẩy ngón quanh tâm joystick để di chuyển.")},
+    {MappingType::MouseLook, QT_TRANSLATE_NOOP("KeyMappingPage", "Ngắm & xoay camera"),
+     QT_TRANSLATE_NOOP("KeyMappingPage",
+                       "Rê chuột để xoay camera/ngắm. Bật bằng phím chế độ bắn của profile (thường F1) hoặc nút "
+                       "Khóa chuột; đặt Phím nếu muốn bật/tắt riêng.")},
+    {MappingType::FreeLook, QT_TRANSLATE_NOOP("KeyMappingPage", "Nhìn tự do"),
+     QT_TRANSLATE_NOOP("KeyMappingPage", "Giữ phím (thường Alt) rồi rê chuột để nhìn xung quanh mà không đổi hướng chạy.")},
+    {MappingType::SkillCast, QT_TRANSLATE_NOOP("KeyMappingPage", "Kỹ năng MOBA (hướng theo chuột)"),
+     QT_TRANSLATE_NOOP("KeyMappingPage",
+                       "Giữ phím: ngón đặt lên nút kỹ năng và kéo theo hướng con trỏ so với nhân vật; nhả phím để "
+                       "tung chiêu. Bán kính = tầm kéo tối đa. Đặt vị trí nhân vật bằng \"Chọn vị trí nhân vật\".")},
+    {MappingType::MoveToCursor, QT_TRANSLATE_NOOP("KeyMappingPage", "Di chuyển theo chuột (MOBA)"),
+     QT_TRANSLATE_NOOP("KeyMappingPage",
+                       "Giữ phím (thường chuột phải): nhân vật chạy về phía con trỏ, như MOBA trên PC. Điểm = tâm "
+                       "joystick.")},
+    {MappingType::Zoom, QT_TRANSLATE_NOOP("KeyMappingPage", "Zoom (chụm 2 ngón)"),
+     QT_TRANSLATE_NOOP("KeyMappingPage",
+                       "Phím = phóng to, Phím 2 = thu nhỏ (thường lăn chuột). Cần 2 điểm chạm: chạy với "
+                       "WebDriverAgent, không chạy qua Bluetooth.")},
+    {MappingType::Macro, QT_TRANSLATE_NOOP("KeyMappingPage", "Macro (chuỗi chạm)"),
+     QT_TRANSLATE_NOOP("KeyMappingPage",
+                       "Nhấn phím = chạm lần lượt các bước. Bấm \"Ghi macro\" rồi bấm các điểm trên ảnh, bấm lại để "
+                       "dừng. Mỗi bước: x,y,giữ ms,chờ ms.")},
+};
+constexpr int kTypeCount = static_cast<int>(sizeof(kTypes) / sizeof(kTypes[0]));
+
+QString keyCap(hid::InputCode c) { return c ? QString::fromStdString(hid::shortName(c)) : QStringLiteral("?"); }
+}  // namespace
+
+// Shows a snapshot of the iPhone screen with the profile's controls, the way
+// emulators show their game controls: click to select, drag to move,
+// double-click on empty space to add a tap.
 class MapCanvas : public QWidget {
     Q_OBJECT
 public:
+    enum class Pick { None, SwipeEnd, Origin, MacroStep };
+
     explicit MapCanvas(QWidget* parent = nullptr) : QWidget(parent) {
         setMinimumSize(420, 240);
         setMouseTracking(true);
@@ -42,12 +97,18 @@ public:
         selected_ = i;
         update();
     }
-    void setPickSecondPoint(bool on) { pickSecond_ = on; }
+    void setPick(Pick p) {
+        pick_ = p;
+        setCursor(p == Pick::None ? Qt::ArrowCursor : Qt::CrossCursor);
+    }
+    Pick pick() const { return pick_; }
 
 signals:
     void selected(int index);
     void moved(int index);
     void addRequested(control::NormPoint p);
+    void stepAdded(int index);
+    void pickDone();
 
 protected:
     QRectF area() const {
@@ -64,6 +125,10 @@ protected:
         const QRectF a = area();
         return {a.x() + p.x * a.width(), a.y() + p.y * a.height()};
     }
+    QPointF offsetPx(control::NormPoint p, double dxH, double dyH) const {
+        const QRectF a = area();
+        return toPx(p) + QPointF(dxH * a.height(), dyH * a.height());
+    }
     control::NormPoint toNorm(const QPointF& px) const {
         const QRectF a = area();
         return {static_cast<float>(std::clamp((px.x() - a.x()) / a.width(), 0.0, 1.0)),
@@ -74,6 +139,17 @@ protected:
         for (int i = static_cast<int>(profile_->mappings.size()) - 1; i >= 0; --i)
             if (QLineF(toPx(profile_->mappings[static_cast<size_t>(i)].point), px).length() < 18) return i;
         return -1;
+    }
+
+    void drawCap(QPainter& p, QPointF c, const QString& text, bool sel) {
+        const QFontMetricsF fm(p.font());
+        const double w = std::max(28.0, fm.horizontalAdvance(text) + 14), h = 22;
+        const QRectF r(c.x() - w / 2, c.y() - h / 2, w, h);
+        p.setPen(QPen(sel ? accent() : QColor(255, 255, 255, 200), sel ? 2 : 1));
+        p.setBrush(QColor(0, 0, 0, 170));
+        p.drawRoundedRect(r, h / 2, h / 2);
+        p.setPen(Qt::white);
+        p.drawText(r, Qt::AlignCenter, text);
     }
 
     void paintEvent(QPaintEvent*) override {
@@ -92,41 +168,95 @@ protected:
             const auto& m = profile_->mappings[static_cast<size_t>(i)];
             const QPointF c = toPx(m.point);
             const bool sel = i == selected_;
-            QColor col = sel ? accent() : QColor(255, 255, 255, 220);
-            if (m.type == mapping::MappingType::Joystick || m.type == mapping::MappingType::MouseLook) {
-                const double r = m.radius * a.height();
-                p.setPen(QPen(col, 2, Qt::DashLine));
-                p.setBrush(Qt::NoBrush);
-                p.drawEllipse(c, r, r);
+            const QColor ringCol = sel ? accent() : QColor(255, 255, 255, 190);
+            const double r = m.radius * a.height();
+            switch (m.type) {
+                case MappingType::Joystick:
+                    p.setPen(QPen(ringCol, 2));
+                    p.setBrush(QColor(0, 0, 0, 60));
+                    p.drawEllipse(c, r, r);
+                    drawCap(p, offsetPx(m.point, 0, -m.radius), keyCap(m.up), sel);
+                    drawCap(p, offsetPx(m.point, -m.radius, 0), keyCap(m.left), sel);
+                    drawCap(p, offsetPx(m.point, 0, m.radius), keyCap(m.down), sel);
+                    drawCap(p, offsetPx(m.point, m.radius, 0), keyCap(m.right), sel);
+                    p.setPen(Qt::NoPen);
+                    p.setBrush(ringCol);
+                    p.drawEllipse(c, 5, 5);
+                    continue;
+                case MappingType::MouseLook:
+                case MappingType::FreeLook:
+                case MappingType::MoveToCursor:
+                case MappingType::SkillCast:
+                    p.setPen(QPen(ringCol, 2, Qt::DashLine));
+                    p.setBrush(Qt::NoBrush);
+                    p.drawEllipse(c, r, r);
+                    if (m.type == MappingType::SkillCast || m.type == MappingType::MoveToCursor) {
+                        const QPointF o = toPx(m.origin);
+                        p.setPen(QPen(sel ? accent() : QColor(255, 210, 80, 200), sel ? 2 : 1, Qt::DotLine));
+                        if (sel) p.drawLine(o, c);
+                        p.setBrush(QColor(255, 210, 80, sel ? 220 : 120));
+                        p.drawRect(QRectF(o.x() - 5, o.y() - 5, 10, 10));  // the character
+                    }
+                    break;
+                case MappingType::Swipe:
+                    p.setPen(QPen(ringCol, 2));
+                    p.drawLine(c, toPx(m.point2));
+                    p.setBrush(ringCol);
+                    p.drawEllipse(toPx(m.point2), 4, 4);
+                    break;
+                case MappingType::Zoom:
+                    p.setPen(QPen(ringCol, 2));
+                    p.drawLine(offsetPx(m.point, -m.radius, 0), offsetPx(m.point, m.radius, 0));
+                    break;
+                case MappingType::Macro: {
+                    p.setPen(QPen(ringCol, 1, Qt::DashLine));
+                    QPointF prev = c;
+                    int n = 1;
+                    for (const auto& st : m.steps) {
+                        const QPointF q = toPx(st.p);
+                        if (n > 1) p.drawLine(prev, q);
+                        p.setBrush(QColor(0, 0, 0, 170));
+                        p.drawEllipse(q, 9, 9);
+                        p.drawText(QRectF(q.x() - 9, q.y() - 9, 18, 18), Qt::AlignCenter, QString::number(n++));
+                        prev = q;
+                    }
+                    break;
+                }
+                default: break;
             }
-            if (m.type == mapping::MappingType::Swipe) {
-                p.setPen(QPen(col, 2));
-                p.drawLine(c, toPx(m.point2));
-                p.drawEllipse(toPx(m.point2), 4, 4);
-            }
-            p.setPen(QPen(QColor(0, 0, 0, 160), 1));
-            p.setBrush(col);
-            p.drawEllipse(c, 13, 13);
             QString t;
             switch (m.type) {
-                case mapping::MappingType::Joystick:
-                    t = QString::fromStdString(hid::name(m.up) + hid::name(m.left) + hid::name(m.down) + hid::name(m.right));
+                case MappingType::MouseLook:
+                    t = tr("Ngắm");
+                    if (m.key || profile_->lockKey) t += QStringLiteral(" ") + keyCap(m.key ? m.key : profile_->lockKey);
                     break;
-                case mapping::MappingType::MouseLook: t = QStringLiteral("👁"); break;
-                default: t = m.key ? QString::fromStdString(hid::name(m.key)) : QStringLiteral("?");
+                case MappingType::Zoom: t = QStringLiteral("Zoom ") + keyCap(m.key); break;
+                case MappingType::RepeatTap: t = keyCap(m.key) + QStringLiteral(" ×"); break;
+                default: t = keyCap(m.key);
             }
-            if (t.size() > 5) t = t.left(5);
-            p.setPen(sel ? Qt::white : Qt::black);
-            p.drawText(QRectF(c.x() - 30, c.y() - 9, 60, 18), Qt::AlignCenter, t);
+            drawCap(p, c, t, sel);
         }
     }
 
     void mousePressEvent(QMouseEvent* e) override {
         if (!profile_) return;
-        if (pickSecond_ && selected_ >= 0) {
-            profile_->mappings[static_cast<size_t>(selected_)].point2 = toNorm(e->position());
-            pickSecond_ = false;
+        if (pick_ != Pick::None && selected_ >= 0 && selected_ < static_cast<int>(profile_->mappings.size())) {
+            auto& m = profile_->mappings[static_cast<size_t>(selected_)];
+            const auto pt = toNorm(e->position());
+            switch (pick_) {
+                case Pick::SwipeEnd: m.point2 = pt; break;
+                case Pick::Origin: m.origin = pt; break;
+                case Pick::MacroStep:
+                    if (m.steps.empty()) m.point = pt;
+                    m.steps.push_back({pt, 40, 80});
+                    emit stepAdded(selected_);
+                    update();
+                    return;  // keep recording until the button is pressed again
+                default: break;
+            }
+            setPick(Pick::None);
             emit moved(selected_);
+            emit pickDone();
             update();
             return;
         }
@@ -137,13 +267,22 @@ protected:
     }
     void mouseMoveEvent(QMouseEvent* e) override {
         if (!dragging_ || selected_ < 0 || !profile_) return;
-        profile_->mappings[static_cast<size_t>(selected_)].point = toNorm(e->position());
+        auto& m = profile_->mappings[static_cast<size_t>(selected_)];
+        const auto np = toNorm(e->position());
+        // A macro moves with all its steps; everything else moves its anchor.
+        if (m.type == MappingType::Macro && !m.steps.empty()) {
+            const float dx = np.x - m.point.x, dy = np.y - m.point.y;
+            for (auto& st : m.steps)
+                st.p = {std::clamp(st.p.x + dx, 0.f, 1.f), std::clamp(st.p.y + dy, 0.f, 1.f)};
+        }
+        m.point = np;
         emit moved(selected_);
         update();
     }
     void mouseReleaseEvent(QMouseEvent*) override { dragging_ = false; }
     void mouseDoubleClickEvent(QMouseEvent* e) override {
-        if (hit(e->position()) < 0 && area().contains(e->position())) emit addRequested(toNorm(e->position()));
+        if (pick_ == Pick::None && hit(e->position()) < 0 && area().contains(e->position()))
+            emit addRequested(toNorm(e->position()));
     }
 
 private:
@@ -151,7 +290,7 @@ private:
     QImage bg_;
     int selected_ = -1;
     bool dragging_ = false;
-    bool pickSecond_ = false;
+    Pick pick_ = Pick::None;
 };
 
 KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(parent), c_(c) {
@@ -160,9 +299,9 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     root->setSpacing(12);
     root->addWidget(pageTitle(tr("Key Mapping")));
     root->addWidget(mutedLabel(tr(
-        "Gán phím/chuột PC thành thao tác chạm cho từng game. Nhấp đúp lên ảnh để thêm điểm, kéo để di chuyển. "
-        "Lưu ý: Bluetooth HID chỉ có 1 con trỏ nên không chạy song song joystick + camera; WebDriverAgent đa chạm "
-        "nhưng thực hiện cử chỉ sau khi thả phím.")));
+        "Gán phím/chuột PC thành thao tác chạm, giống trình giả lập. Chọn profile của game, bấm \"Kích hoạt\", rồi "
+        "chỉnh vị trí cho khớp màn hình của bạn: \"Lấy khung hình\" → kéo các nút. Bluetooth chỉ có 1 ngón: nút hành "
+        "động mượn ngón của joystick/camera rồi trả lại.")));
 
     auto* split = new QSplitter;
     // Profiles
@@ -177,6 +316,8 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     auto* bDel = new QPushButton(tr("Xóa"));
     auto* bImp = new QPushButton(tr("Nhập…"));
     auto* bExp = new QPushButton(tr("Xuất…"));
+    auto* bRestore = new QPushButton(tr("Khôi phục mẫu"));
+    bRestore->setToolTip(tr("Chép lại các profile game có sẵn (ghi đè bản bạn đã sửa cùng tên)"));
     auto* bAct = new QPushButton(tr("Kích hoạt"));
     bAct->setObjectName("primary");
     grid->addWidget(bNew, 0, 0);
@@ -184,7 +325,8 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     grid->addWidget(bDel, 1, 0);
     grid->addWidget(bImp, 1, 1);
     grid->addWidget(bExp, 2, 0);
-    grid->addWidget(bAct, 2, 1);
+    grid->addWidget(bRestore, 2, 1);
+    grid->addWidget(bAct, 3, 0, 1, 2);
     ll->addLayout(grid);
     split->addWidget(left);
 
@@ -195,61 +337,105 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     canvas_ = new MapCanvas;
     ml->addWidget(canvas_, 1);
     auto* crow = new QHBoxLayout;
-    auto* snap = new QPushButton(glyphIcon(Glyph::Camera), tr("Lấy khung hình hiện tại"));
-    auto* addTap = new QPushButton(tr("+ Chạm"));
-    auto* addJoy = new QPushButton(tr("+ Joystick WASD"));
-    auto* addLook = new QPushButton(tr("+ Camera chuột"));
-    auto* delMap = new QPushButton(tr("Xóa điểm"));
-    for (auto* b : {snap, addTap, addJoy, addLook, delMap}) crow->addWidget(b);
+    auto* snap = new QPushButton(glyphIcon(Glyph::Camera), tr("Lấy khung hình"));
+    auto* add = new QToolButton;
+    add->setText(tr("+ Thêm điều khiển"));
+    add->setPopupMode(QToolButton::InstantPopup);
+    auto* addMenu = new QMenu(add);
+    for (int i = 0; i < kTypeCount; ++i) {
+        const MappingType t = kTypes[i].type;
+        addMenu->addAction(tr(kTypes[i].name), this, [this, t] {
+            const control::NormPoint p = t == MappingType::Joystick || t == MappingType::MoveToCursor
+                                             ? control::NormPoint{0.17f, 0.70f}
+                                         : t == MappingType::MouseLook || t == MappingType::FreeLook
+                                             ? control::NormPoint{0.65f, 0.40f}
+                                             : control::NormPoint{0.85f, 0.70f};
+            addMapping(t, p);
+        });
+    }
+    add->setMenu(addMenu);
+    auto* delMap = new QPushButton(tr("Xóa điều khiển"));
+    for (QWidget* w : std::initializer_list<QWidget*>{snap, add, delMap}) crow->addWidget(w);
     crow->addStretch();
     ml->addLayout(crow);
+    auto* orow = new QHBoxLayout;
+    showHints_ = new QCheckBox(tr("Hiện phím trên màn hình game"));
+    showHints_->setChecked(c_->settings().overlayKeys);
+    hintOpacity_ = new QSlider(Qt::Horizontal);
+    hintOpacity_->setRange(10, 100);
+    hintOpacity_->setValue(c_->settings().overlayOpacity);
+    hintOpacity_->setMaximumWidth(160);
+    orow->addWidget(showHints_);
+    orow->addSpacing(12);
+    orow->addWidget(mutedLabel(tr("Độ đậm")));
+    orow->addWidget(hintOpacity_);
+    orow->addStretch();
+    ml->addLayout(orow);
     split->addWidget(mid);
 
     // Properties
     auto* right = new QWidget;
-    auto* form = new QFormLayout(right);
+    form_ = new QFormLayout(right);
     appHint_ = new QLineEdit;
-    form->addRow(tr("Game / ứng dụng"), appHint_);
+    form_->addRow(tr("Game / ứng dụng"), appHint_);
     landscape_ = new QCheckBox(tr("Màn hình ngang"));
-    form->addRow(QString(), landscape_);
+    form_->addRow(QString(), landscape_);
+    lockKey_ = new KeyCaptureButton;
+    lockKey_->setToolTip(tr("Nhấn phím này khi đang chơi để bật/tắt chế độ bắn (khóa chuột + ngắm), như F1 trên "
+                            "BlueStacks. Ctrl+Backspace để bỏ."));
+    form_->addRow(tr("Phím chế độ bắn"), lockKey_);
+    auto* sep = new QFrame;
+    sep->setFrameShape(QFrame::HLine);
+    form_->addRow(sep);
     type_ = new QComboBox;
-    type_->addItems({tr("Chạm (giữ phím = giữ ngón)"), tr("Chạm lặp"), tr("Vuốt"), tr("Joystick"), tr("Camera chuột")});
-    form->addRow(tr("Kiểu"), type_);
+    for (int i = 0; i < kTypeCount; ++i) type_->addItem(tr(kTypes[i].name));
+    form_->addRow(tr("Kiểu"), type_);
     label_ = new QLineEdit;
-    form->addRow(tr("Nhãn"), label_);
+    form_->addRow(tr("Nhãn"), label_);
     key_ = new KeyCaptureButton;
-    form->addRow(tr("Phím"), key_);
+    form_->addRow(tr("Phím"), key_);
+    key2_ = new KeyCaptureButton;
+    form_->addRow(tr("Phím 2 (thu nhỏ)"), key2_);
     up_ = new KeyCaptureButton;
     down_ = new KeyCaptureButton;
     left_ = new KeyCaptureButton;
     right_ = new KeyCaptureButton;
-    form->addRow(tr("Lên"), up_);
-    form->addRow(tr("Xuống"), down_);
-    form->addRow(tr("Trái"), left_);
-    form->addRow(tr("Phải"), right_);
+    form_->addRow(tr("Lên"), up_);
+    form_->addRow(tr("Xuống"), down_);
+    form_->addRow(tr("Trái"), left_);
+    form_->addRow(tr("Phải"), right_);
     radius_ = new QDoubleSpinBox;
-    radius_->setRange(0.01, 0.5);
+    radius_->setRange(0.0, 0.5);
     radius_->setSingleStep(0.01);
-    form->addRow(tr("Bán kính"), radius_);
+    form_->addRow(tr("Bán kính"), radius_);
     sens_ = new QDoubleSpinBox;
     sens_->setRange(0.1, 10);
     sens_->setSingleStep(0.1);
-    form->addRow(tr("Độ nhạy"), sens_);
+    form_->addRow(tr("Độ nhạy"), sens_);
     duration_ = new QSpinBox;
     duration_->setRange(16, 2000);
     duration_->setSuffix(" ms");
-    form->addRow(tr("Thời gian vuốt"), duration_);
+    form_->addRow(tr("Thời gian vuốt"), duration_);
     interval_ = new QSpinBox;
     interval_->setRange(40, 2000);
     interval_->setSuffix(" ms");
-    form->addRow(tr("Chu kỳ lặp"), interval_);
-    auto* pick2 = new QPushButton(tr("Chọn điểm kết thúc vuốt"));
-    form->addRow(QString(), pick2);
-    hint_ = mutedLabel(tr("Camera chuột không gán phím: tự bật khi Khóa chuột."));
-    form->addRow(hint_);
+    form_->addRow(tr("Chu kỳ lặp"), interval_);
+    steps_ = new QLineEdit;
+    steps_->setPlaceholderText(QStringLiteral("0.80,0.70,40,80; 0.85,0.55,40,80"));
+    form_->addRow(tr("Bước macro"), steps_);
+    pickEnd_ = new QPushButton(tr("Chọn điểm cuối vuốt"));
+    form_->addRow(QString(), pickEnd_);
+    pickOrigin_ = new QPushButton(tr("Chọn vị trí nhân vật"));
+    form_->addRow(QString(), pickOrigin_);
+    recordMacro_ = new QPushButton(tr("Ghi macro"));
+    recordMacro_->setCheckable(true);
+    form_->addRow(QString(), recordMacro_);
+    hint_ = mutedLabel({});
+    hint_->setWordWrap(true);
+    form_->addRow(hint_);
     auto* save = new QPushButton(tr("Lưu profile"));
     save->setObjectName("primary");
-    form->addRow(save);
+    form_->addRow(save);
     split->addWidget(right);
     split->setStretchFactor(1, 1);
     root->addWidget(split, 1);
@@ -258,39 +444,29 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
 
     connect(list_, &QListWidget::currentTextChanged, this, &KeyMappingPage::loadProfile);
     connect(canvas_, &MapCanvas::selected, this, &KeyMappingPage::selectMapping);
-    auto addMapping = [this](mapping::MappingType t, control::NormPoint p) {
-        mapping::Mapping m;
-        m.type = t;
-        m.point = p;
-        if (t == mapping::MappingType::Joystick) {
-            m.label = "Move";
-            m.up = hid::fromName("W");
-            m.down = hid::fromName("S");
-            m.left = hid::fromName("A");
-            m.right = hid::fromName("D");
-            m.radius = 0.12f;
-        } else if (t == mapping::MappingType::MouseLook) {
-            m.label = "Camera";
-            m.radius = 0.15f;
-        }
-        profile_.mappings.push_back(m);
-        canvas_->update();
-        selectMapping(static_cast<int>(profile_.mappings.size()) - 1);
-    };
-    connect(canvas_, &MapCanvas::addRequested, this,
-            [addMapping](control::NormPoint p) { addMapping(mapping::MappingType::Tap, p); });
-    connect(addTap, &QPushButton::clicked, this, [addMapping] { addMapping(mapping::MappingType::Tap, {0.85f, 0.75f}); });
-    connect(addJoy, &QPushButton::clicked, this,
-            [addMapping] { addMapping(mapping::MappingType::Joystick, {0.18f, 0.72f}); });
-    connect(addLook, &QPushButton::clicked, this,
-            [addMapping] { addMapping(mapping::MappingType::MouseLook, {0.7f, 0.45f}); });
+    connect(canvas_, &MapCanvas::addRequested, this, [this](control::NormPoint p) { addMapping(MappingType::Tap, p); });
+    connect(canvas_, &MapCanvas::stepAdded, this, [this](int) { syncEditorFromMapping(); });
+    connect(canvas_, &MapCanvas::pickDone, this, [this] { syncEditorFromMapping(); });
     connect(delMap, &QPushButton::clicked, this, [this] {
         if (selected_ < 0 || selected_ >= static_cast<int>(profile_.mappings.size())) return;
         profile_.mappings.erase(profile_.mappings.begin() + selected_);
         selectMapping(-1);
         canvas_->update();
     });
-    connect(pick2, &QPushButton::clicked, this, [this] { canvas_->setPickSecondPoint(true); });
+    connect(pickEnd_, &QPushButton::clicked, this, [this] { canvas_->setPick(MapCanvas::Pick::SwipeEnd); });
+    connect(pickOrigin_, &QPushButton::clicked, this, [this] { canvas_->setPick(MapCanvas::Pick::Origin); });
+    connect(recordMacro_, &QPushButton::toggled, this, [this](bool on) {
+        if (on && selected_ >= 0 && selected_ < static_cast<int>(profile_.mappings.size())) {
+            profile_.mappings[static_cast<size_t>(selected_)].steps.clear();
+            canvas_->setPick(MapCanvas::Pick::MacroStep);
+            recordMacro_->setText(tr("Dừng ghi"));
+        } else {
+            canvas_->setPick(MapCanvas::Pick::None);
+            recordMacro_->setText(tr("Ghi macro"));
+        }
+        syncEditorFromMapping();
+        canvas_->update();
+    });
     connect(snap, &QPushButton::clicked, this, [this] {
         auto* r = c_->video() ? c_->video()->renderer() : nullptr;
         if (!r) return;
@@ -305,13 +481,18 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
             });
         });
     });
+    connect(showHints_, &QCheckBox::toggled, c_, &AppController::setOverlayKeys);
+    connect(c_, &AppController::overlayKeysChanged, showHints_, [this](bool on) {
+        QSignalBlocker b(showHints_);
+        showHints_->setChecked(on);
+    });
+    connect(hintOpacity_, &QSlider::valueChanged, c_, &AppController::setOverlayOpacity);
 
-    for (QWidget* w : std::initializer_list<QWidget*>{label_, appHint_}) {
-        connect(static_cast<QLineEdit*>(w), &QLineEdit::textEdited, this, &KeyMappingPage::syncMappingFromEditor);
-    }
+    for (QLineEdit* e : {label_, appHint_}) connect(e, &QLineEdit::textEdited, this, &KeyMappingPage::syncMappingFromEditor);
+    connect(steps_, &QLineEdit::editingFinished, this, &KeyMappingPage::syncMappingFromEditor);
     connect(type_, &QComboBox::currentIndexChanged, this, &KeyMappingPage::syncMappingFromEditor);
     connect(landscape_, &QCheckBox::toggled, this, &KeyMappingPage::syncMappingFromEditor);
-    for (auto* k : {key_, up_, down_, left_, right_})
+    for (auto* k : {key_, key2_, up_, down_, left_, right_, lockKey_})
         connect(k, &KeyCaptureButton::captured, this, &KeyMappingPage::syncMappingFromEditor);
     for (auto* s : {radius_, sens_})
         connect(s, &QDoubleSpinBox::valueChanged, this, &KeyMappingPage::syncMappingFromEditor);
@@ -320,13 +501,13 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
     connect(save, &QPushButton::clicked, this, &KeyMappingPage::saveProfile);
 
     connect(bNew, &QPushButton::clicked, this, [this] {
-        const QString name = QInputDialog::getText(this, tr("Profile mới"), tr("Tên profile:"));
+        const QString name = QInputDialog::getText(this, tr("Profile mới"), tr("Tên profile (thường là tên game):"));
         if (name.trimmed().isEmpty()) return;
         mapping::Profile p;
         p.name = name.trimmed().toStdString();
+        p.appHint = p.name;
         c_->keymaps().save(p);
         refreshList();
-        list_->setCurrentRow(list_->count() - 1);
         auto items = list_->findItems(name.trimmed(), Qt::MatchExactly);
         if (!items.isEmpty()) list_->setCurrentItem(items.first());
     });
@@ -359,6 +540,15 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
                                                           QString::fromStdString(profile_.name) + ".json", "Key map (*.json)");
         if (!path.isEmpty()) c_->keymaps().exportFile(profile_, path);
     });
+    connect(bRestore, &QPushButton::clicked, this, [this] {
+        if (QMessageBox::question(this, tr("Khôi phục profile mẫu"),
+                                  tr("Chép lại các profile game có sẵn? Profile mẫu bạn đã sửa sẽ bị ghi đè; profile "
+                                     "bạn tự tạo với tên khác vẫn giữ nguyên.")) != QMessageBox::Yes)
+            return;
+        c_->keymaps().installSamples(c_->keymaps().samplesDir(), true);
+        refreshList();
+        c_->reloadActiveProfile();
+    });
     connect(bAct, &QPushButton::clicked, this, [this] {
         if (profile_.name.empty()) return;
         saveProfile();
@@ -368,6 +558,60 @@ KeyMappingPage::KeyMappingPage(AppController* c, QWidget* parent) : QWidget(pare
 
     refreshList();
     selectMapping(-1);
+}
+
+void KeyMappingPage::addMapping(MappingType t, control::NormPoint p) {
+    mapping::Mapping m;
+    m.type = t;
+    m.point = p;
+    switch (t) {
+        case MappingType::Joystick:
+            m.label = "Di chuyển";
+            m.up = hid::fromName("W");
+            m.down = hid::fromName("S");
+            m.left = hid::fromName("A");
+            m.right = hid::fromName("D");
+            m.radius = 0.12f;
+            break;
+        case MappingType::MouseLook:
+            m.label = "Camera";
+            m.radius = 0.15f;
+            if (!profile_.lockKey) profile_.lockKey = hid::fromName("F1");
+            break;
+        case MappingType::FreeLook:
+            m.label = "Nhìn tự do";
+            m.key = hid::kLeftAlt;
+            m.radius = 0.12f;
+            break;
+        case MappingType::SkillCast:
+            m.label = "Kỹ năng";
+            m.radius = 0.10f;
+            m.origin = {0.5f, 0.5f};
+            break;
+        case MappingType::MoveToCursor:
+            m.label = "Di chuyển theo chuột";
+            m.key = hid::kMouseRight;
+            m.radius = 0.12f;
+            break;
+        case MappingType::Zoom:
+            m.label = "Zoom";
+            m.key = hid::kWheelUp;
+            m.key2 = hid::kWheelDown;
+            m.point = {0.5f, 0.5f};
+            m.radius = 0.15f;
+            break;
+        case MappingType::Swipe:
+            m.point2 = {p.x, std::max(0.f, p.y - 0.25f)};
+            break;
+        case MappingType::Macro:
+            m.label = "Macro";
+            m.steps = {{p, 40, 80}};
+            break;
+        default: break;
+    }
+    profile_.mappings.push_back(m);
+    canvas_->update();
+    selectMapping(static_cast<int>(profile_.mappings.size()) - 1);
 }
 
 void KeyMappingPage::refreshList() {
@@ -388,7 +632,9 @@ void KeyMappingPage::loadProfile(const QString& name) {
         loading_ = true;
         appHint_->setText(QString::fromStdString(profile_.appHint));
         landscape_->setChecked(profile_.landscape);
+        lockKey_->setCode(profile_.lockKey);
         loading_ = false;
+        recordMacro_->setChecked(false);
         selectMapping(-1);
         canvas_->update();
     }
@@ -402,22 +648,72 @@ void KeyMappingPage::saveProfile() {
 }
 
 void KeyMappingPage::selectMapping(int index) {
+    if (recordMacro_ && recordMacro_->isChecked() && index != selected_) recordMacro_->setChecked(false);
     selected_ = index;
     canvas_->setSelected(index);
     syncEditorFromMapping();
 }
 
+QString KeyMappingPage::stepsText(const mapping::Mapping& m) const {
+    QStringList parts;
+    for (const auto& st : m.steps)
+        parts << QStringLiteral("%1,%2,%3,%4").arg(st.p.x, 0, 'f', 3).arg(st.p.y, 0, 'f', 3).arg(st.holdMs).arg(st.delayMs);
+    return parts.join(QStringLiteral("; "));
+}
+
+void KeyMappingPage::parseSteps(const QString& text, mapping::Mapping& m) const {
+    std::vector<mapping::MacroStep> steps;
+    for (const QString& part : text.split(';', Qt::SkipEmptyParts)) {
+        const QStringList f = part.trimmed().split(QRegularExpression(QStringLiteral("[,\\s]+")), Qt::SkipEmptyParts);
+        if (f.size() < 2) continue;
+        mapping::MacroStep st;
+        st.p = {std::clamp(f[0].toFloat(), 0.f, 1.f), std::clamp(f[1].toFloat(), 0.f, 1.f)};
+        if (f.size() > 2) st.holdMs = std::clamp(f[2].toInt(), 16, 5000);
+        if (f.size() > 3) st.delayMs = std::clamp(f[3].toInt(), 0, 10000);
+        steps.push_back(st);
+    }
+    m.steps = std::move(steps);
+    if (!m.steps.empty()) m.point = m.steps.front().p;
+}
+
+void KeyMappingPage::updateFieldVisibility(MappingType t) {
+    const bool joy = t == MappingType::Joystick;
+    const bool hasRadius = joy || t == MappingType::MouseLook || t == MappingType::FreeLook ||
+                           t == MappingType::SkillCast || t == MappingType::MoveToCursor || t == MappingType::Zoom;
+    const bool hasSens = t == MappingType::MouseLook || t == MappingType::FreeLook;
+    form_->setRowVisible(key_, !joy);
+    form_->setRowVisible(key2_, t == MappingType::Zoom);
+    for (auto* k : {up_, down_, left_, right_}) form_->setRowVisible(k, joy);
+    form_->setRowVisible(radius_, hasRadius);
+    form_->setRowVisible(sens_, hasSens);
+    form_->setRowVisible(duration_, t == MappingType::Swipe);
+    form_->setRowVisible(interval_, t == MappingType::RepeatTap);
+    form_->setRowVisible(steps_, t == MappingType::Macro);
+    form_->setRowVisible(pickEnd_, t == MappingType::Swipe);
+    form_->setRowVisible(pickOrigin_, t == MappingType::SkillCast || t == MappingType::MoveToCursor);
+    form_->setRowVisible(recordMacro_, t == MappingType::Macro);
+    const int idx = static_cast<int>(t);
+    hint_->setText(idx >= 0 && idx < kTypeCount ? tr(kTypes[idx].help) : QString());
+}
+
 void KeyMappingPage::syncEditorFromMapping() {
     const bool has = selected_ >= 0 && selected_ < static_cast<int>(profile_.mappings.size());
-    for (QWidget* w : std::initializer_list<QWidget*>{type_, label_, key_, up_, down_, left_, right_, radius_, sens_,
-                                                       duration_, interval_})
+    for (QWidget* w : std::initializer_list<QWidget*>{type_, label_, key_, key2_, up_, down_, left_, right_, radius_,
+                                                       sens_, duration_, interval_, steps_, pickEnd_, pickOrigin_,
+                                                       recordMacro_})
         w->setEnabled(has);
-    if (!has) return;
+    if (!has) {
+        updateFieldVisibility(MappingType::Tap);
+        hint_->setText(tr("Chọn một điều khiển trên ảnh để sửa, hoặc \"+ Thêm điều khiển\". Nhấp đúp vào chỗ trống "
+                          "để thêm nút chạm."));
+        return;
+    }
     loading_ = true;
     const auto& m = profile_.mappings[static_cast<size_t>(selected_)];
     type_->setCurrentIndex(static_cast<int>(m.type));
     label_->setText(QString::fromStdString(m.label));
     key_->setCode(m.key);
+    key2_->setCode(m.key2);
     up_->setCode(m.up);
     down_->setCode(m.down);
     left_->setCode(m.left);
@@ -426,9 +722,8 @@ void KeyMappingPage::syncEditorFromMapping() {
     sens_->setValue(m.sensitivity);
     duration_->setValue(m.durationMs);
     interval_->setValue(m.intervalMs);
-    const bool joy = m.type == mapping::MappingType::Joystick;
-    for (auto* k : {up_, down_, left_, right_}) k->setVisible(joy);
-    key_->setVisible(!joy);
+    steps_->setText(stepsText(m));
+    updateFieldVisibility(m.type);
     loading_ = false;
 }
 
@@ -436,13 +731,18 @@ void KeyMappingPage::syncMappingFromEditor() {
     if (loading_) return;
     profile_.appHint = appHint_->text().toStdString();
     profile_.landscape = landscape_->isChecked();
-    if (selected_ < 0 || selected_ >= static_cast<int>(profile_.mappings.size())) return;
+    profile_.lockKey = lockKey_->code();
+    if (selected_ < 0 || selected_ >= static_cast<int>(profile_.mappings.size())) {
+        canvas_->update();
+        return;
+    }
     auto& m = profile_.mappings[static_cast<size_t>(selected_)];
-    const auto newType = static_cast<mapping::MappingType>(type_->currentIndex());
+    const auto newType = static_cast<MappingType>(std::clamp(type_->currentIndex(), 0, kTypeCount - 1));
     const bool typeChanged = newType != m.type;
     m.type = newType;
     m.label = label_->text().toStdString();
     m.key = key_->code();
+    m.key2 = key2_->code();
     m.up = up_->code();
     m.down = down_->code();
     m.left = left_->code();
@@ -451,6 +751,7 @@ void KeyMappingPage::syncMappingFromEditor() {
     m.sensitivity = static_cast<float>(sens_->value());
     m.durationMs = duration_->value();
     m.intervalMs = interval_->value();
+    if (m.type == MappingType::Macro && !(canvas_->pick() == MapCanvas::Pick::MacroStep)) parseSteps(steps_->text(), m);
     if (typeChanged) syncEditorFromMapping();
     canvas_->update();
 }

@@ -1,4 +1,6 @@
+#include <QAbstractButton>
 #include <QHBoxLayout>
+#include <QShowEvent>
 #include <QToolButton>
 
 #include "AppController.h"
@@ -67,11 +69,23 @@ MirrorPage::MirrorPage(AppController* c, QWidget* parent) : QWidget(parent), c_(
     mapBtn_ = new QPushButton(glyphIcon(Glyph::Keyboard), tr("Key Mapping"));
     mapBtn_->setCheckable(true);
     mapBtn_->setChecked(c_->settings().mappingEnabled);
+    mapBtn_->setToolTip(tr("Bật/tắt Key Mapping (Ctrl+Alt+K)"));
     connect(mapBtn_, &QPushButton::toggled, c_, &AppController::setMappingEnabled);
     profiles_ = new QComboBox;
-    profiles_->setMinimumWidth(140);
+    profiles_->setMinimumWidth(160);
+    profiles_->setToolTip(tr("Profile phím cho game đang chơi"));
     connect(profiles_, &QComboBox::textActivated, c_, &AppController::activateProfile);
-    for (QWidget* w : std::initializer_list<QWidget*>{gamingBtn_, lockBtn_, mapBtn_, profiles_}) s->addWidget(w);
+    hintsBtn_ = new QPushButton(tr("Hiện phím"));
+    hintsBtn_->setCheckable(true);
+    hintsBtn_->setChecked(c_->settings().overlayKeys);
+    hintsBtn_->setToolTip(tr("Hiện chữ phím đè lên màn hình game, như giả lập (Ctrl+Alt+O)"));
+    connect(hintsBtn_, &QPushButton::toggled, c_, &AppController::setOverlayKeys);
+    connect(c_, &AppController::overlayKeysChanged, hintsBtn_, [this](bool on) {
+        QSignalBlocker blk(hintsBtn_);
+        hintsBtn_->setChecked(on);
+    });
+    for (QWidget* w : std::initializer_list<QWidget*>{gamingBtn_, lockBtn_, mapBtn_, profiles_, hintsBtn_})
+        s->addWidget(w);
     s->addStretch();
     overlay_ = mutedLabel({});
     overlay_->setWordWrap(false);
@@ -86,6 +100,13 @@ MirrorPage::MirrorPage(AppController* c, QWidget* parent) : QWidget(parent), c_(
     video_ = new VideoWidget(this);
     root->addWidget(video_, 1);
     if (!video_->renderer()) hint_->setText(tr("Không khởi tạo được Direct3D 11: %1").arg(video_->rendererError()));
+
+    // Toolbar controls never keep the keyboard: every key must reach the iPhone,
+    // also right after a toolbar click or when switching back from another app.
+    for (QWidget* w : strip_->findChildren<QWidget*>()) w->setFocusPolicy(Qt::NoFocus);
+    for (QAbstractButton* b : strip_->findChildren<QAbstractButton*>())
+        connect(b, &QAbstractButton::clicked, this, [this] { focusVideo(); });
+    connect(profiles_, &QComboBox::textActivated, this, [this] { focusVideo(); });
 
     connect(c_, &AppController::mirroringChanged, this, [this](bool on) {
         startBtn_->setText(on ? tr("Dừng") : tr("Bắt đầu"));
@@ -116,6 +137,15 @@ MirrorPage::MirrorPage(AppController* c, QWidget* parent) : QWidget(parent), c_(
         overlay_->setText(t);
     });
     refreshProfiles();
+}
+
+void MirrorPage::focusVideo() {
+    if (video_ && isVisible()) video_->setFocus(Qt::OtherFocusReason);
+}
+
+void MirrorPage::showEvent(QShowEvent* e) {
+    QWidget::showEvent(e);
+    focusVideo();
 }
 
 void MirrorPage::refreshProfiles() {

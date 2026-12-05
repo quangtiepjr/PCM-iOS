@@ -24,6 +24,8 @@ public:
 
 protected:
     void closeEvent(QCloseEvent* e) override;
+    void changeEvent(QEvent* e) override;
+    bool nativeEvent(const QByteArray& type, void* message, qintptr* result) override;
 
 private:
     void buildSidebar();

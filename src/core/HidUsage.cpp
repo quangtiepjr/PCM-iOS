@@ -127,6 +127,32 @@ std::string name(InputCode code) {
     return buf;
 }
 
+std::string shortName(InputCode code) {
+    if (code == 0) return {};
+    static const struct {
+        InputCode code;
+        const char* text;
+    } kShort[] = {
+        {kMouseLeft, "LMB"},       {kMouseRight, "RMB"},      {kMouseMiddle, "MMB"},
+        {kMouseX1, "M4"},          {kMouseX2, "M5"},          {kWheelUp, "Wheel\xE2\x86\x91"},
+        {kWheelDown, "Wheel\xE2\x86\x93"},
+        {kKeyUp, "\xE2\x86\x91"},  {kKeyDown, "\xE2\x86\x93"},  {kKeyLeft, "\xE2\x86\x90"},
+        {kKeyRight, "\xE2\x86\x92"},
+        {kLeftShift, "Shift"},     {kRightShift, "RShift"},   {kLeftCtrl, "Ctrl"},
+        {kRightCtrl, "RCtrl"},     {kLeftAlt, "Alt"},         {kRightAlt, "RAlt"},
+        {kLeftGui, "Win"},         {kRightGui, "RWin"},       {kKeyEscape, "Esc"},
+        {kKeyBackspace, "Bksp"},   {0x39, "Caps"},            {0x35, "`"},
+        {0x2D, "-"},               {0x2E, "="},               {0x2F, "["},
+        {0x30, "]"},               {0x31, "\\"},            {0x33, ";"},
+        {0x34, "'"},               {0x36, ","},               {0x37, "."},
+        {0x38, "/"},               {0x4B, "PgUp"},            {0x4E, "PgDn"},
+        {0x4C, "Del"},             {0x49, "Ins"},
+    };
+    for (const auto& e : kShort)
+        if (e.code == code) return e.text;
+    return name(code);
+}
+
 InputCode fromName(std::string_view n) {
     for (const auto& e : kNames)
         if (iequals(e.name, n)) return e.code;

@@ -63,5 +63,7 @@ uint8_t fromWindowsVk(uint32_t vk, uint32_t scanCode);
 // Stable names for key-map files ("W", "Space", "LeftShift", "Mouse1"...).
 std::string name(InputCode code);
 InputCode fromName(std::string_view name);  // 0 if unknown (case-insensitive)
+// Short UTF-8 label for on-screen key hints ("LMB", "Shift", "Space", "↑").
+std::string shortName(InputCode code);
 
 }  // namespace pcm::hid

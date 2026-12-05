@@ -7,6 +7,8 @@
 #include <QObject>
 #include <QRegularExpression>
 
+#include <algorithm>
+
 #include "AppSettings.h"
 #include "core/HidUsage.h"
 
@@ -65,14 +67,41 @@ QJsonObject KeyMapStore::toJson(const Profile& p) {
                 o["radius"] = m.radius;
                 o["sensitivity"] = m.sensitivity;
                 break;
+            case MappingType::FreeLook:
+                o["key"] = keyName(m.key);
+                o["radius"] = m.radius;
+                o["sensitivity"] = m.sensitivity;
+                break;
+            case MappingType::SkillCast:
+            case MappingType::MoveToCursor:
+                o["key"] = keyName(m.key);
+                o["radius"] = m.radius;
+                o["ox"] = m.origin.x;
+                o["oy"] = m.origin.y;
+                break;
+            case MappingType::Zoom:
+                o["key"] = keyName(m.key);
+                o["key2"] = keyName(m.key2);
+                o["radius"] = m.radius;
+                break;
+            case MappingType::Macro: {
+                o["key"] = keyName(m.key);
+                QJsonArray steps;
+                for (const auto& st : m.steps)
+                    steps.append(QJsonObject{{"x", st.p.x}, {"y", st.p.y}, {"holdMs", st.holdMs}, {"delayMs", st.delayMs}});
+                o["steps"] = steps;
+                break;
+            }
         }
         arr.append(o);
     }
-    return QJsonObject{{"format", "pcm-keymap/1"},
-                       {"name", QString::fromStdString(p.name)},
-                       {"app", QString::fromStdString(p.appHint)},
-                       {"landscape", p.landscape},
-                       {"mappings", arr}};
+    QJsonObject root{{"format", "pcm-keymap/1"},
+                     {"name", QString::fromStdString(p.name)},
+                     {"app", QString::fromStdString(p.appHint)},
+                     {"landscape", p.landscape},
+                     {"mappings", arr}};
+    if (p.lockKey) root["lockKey"] = keyName(p.lockKey);
+    return root;
 }
 
 std::optional<Profile> KeyMapStore::fromJson(const QJsonObject& o, QString* error) {
@@ -84,6 +113,7 @@ std::optional<Profile> KeyMapStore::fromJson(const QJsonObject& o, QString* erro
     }
     p.appHint = o.value("app").toString().toStdString();
     p.landscape = o.value("landscape").toBool(true);
+    p.lockKey = keyCode(o.value("lockKey"));
     for (const QJsonValue& v : o.value("mappings").toArray()) {
         const QJsonObject m = v.toObject();
         Mapping x;
@@ -101,6 +131,18 @@ std::optional<Profile> KeyMapStore::fromJson(const QJsonObject& o, QString* erro
         x.sensitivity = static_cast<float>(m.value("sensitivity").toDouble(1.0));
         x.durationMs = m.value("durationMs").toInt(120);
         x.intervalMs = m.value("intervalMs").toInt(80);
+        x.key2 = keyCode(m.value("key2"));
+        x.origin = {static_cast<float>(m.value("ox").toDouble(0.5)), static_cast<float>(m.value("oy").toDouble(0.5))};
+        for (const QJsonValue& sv : m.value("steps").toArray()) {
+            const QJsonObject so = sv.toObject();
+            mapping::MacroStep st;
+            st.p = {static_cast<float>(std::clamp(so.value("x").toDouble(0.5), 0.0, 1.0)),
+                    static_cast<float>(std::clamp(so.value("y").toDouble(0.5), 0.0, 1.0))};
+            st.holdMs = std::clamp(so.value("holdMs").toInt(40), 16, 5000);
+            st.delayMs = std::clamp(so.value("delayMs").toInt(80), 0, 10000);
+            x.steps.push_back(st);
+        }
+        if (x.type == MappingType::Macro && !x.steps.empty() && !m.contains("x")) x.point = x.steps.front().p;
         const bool valid = x.point.x >= 0 && x.point.x <= 1 && x.point.y >= 0 && x.point.y <= 1;
         if (!valid) {
             if (error) *error = QObject::tr("Tọa độ ngoài khoảng 0..1 trong \"%1\"").arg(QString::fromStdString(x.label));
@@ -155,10 +197,15 @@ bool KeyMapStore::exportFile(const Profile& p, const QString& path) const {
     return true;
 }
 
-void KeyMapStore::installSamples(const QString& samplesDir) const {
+void KeyMapStore::installSamples(const QString& samplesDir, bool overwrite) const {
     for (const auto& fi : QDir(samplesDir).entryInfoList({"*.json"}, QDir::Files)) {
         const QString target = dir_ + "/" + fi.fileName();
-        if (!QFile::exists(target)) QFile::copy(fi.absoluteFilePath(), target);
+        if (QFile::exists(target)) {
+            if (!overwrite) continue;
+            QFile::remove(target);
+        }
+        QFile::copy(fi.absoluteFilePath(), target);
+        QFile(target).setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ReadUser | QFile::WriteUser);
     }
 }
 

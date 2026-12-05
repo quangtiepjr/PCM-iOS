@@ -114,30 +114,73 @@ Ctrl+Alt thoát khóa chuột.
 Lưu ý: iOS có thể bỏ phím Shift khi một phụ kiện vừa là chuột vừa là bàn phím. Khi cần gõ nhiều chữ hoa, chuyển bridge
 sang chế độ "Chỉ bàn phím" (board tự khởi động lại và xuất hiện thành "PCM-iOS Keyboard"), hoặc dùng Gửi văn bản.
 
-## 5. Key Mapping cho game
+## 5. Key Mapping cho game (kiểu BlueStacks)
+
+PCM-iOS có sẵn profile phím cho nhiều game, đặt phím theo thói quen của trình giả lập Android:
+
+| Game | Phím chính |
+| --- | --- |
+| PUBG Mobile | WASD di chuyển, Shift khóa chạy, **F1 bật chế độ bắn** (khóa chuột + ngắm), chuột trái bắn, chuột phải scope, Space nhảy, C ngồi, Z nằm, R nạp đạn, Q/E nghiêng, Alt nhìn tự do, F nhặt/mở cửa, 1/2 súng, G lựu đạn, H hồi máu, Tab ba lô, M bản đồ |
+| Free Fire | WASD, F1, chuột trái bắn, chuột phải scope, Space, C, Z, R, Q keo tường, H hồi máu, G lựu đạn, 1/2, F nhặt, Tab, M |
+| Call of Duty Mobile | WASD, F1, chuột trái bắn, chuột phải ADS, Space, C ngồi/trượt, R, G lựu đạn, T chiến thuật, 1 đổi súng, E kỹ năng, M |
+| Minecraft | WASD (sơ đồ Joystick), Space nhảy, Shift ngồi, F1 + chuột xoay góc nhìn, chuột trái đào, chuột phải đặt, 1–9 thanh đồ, E túi đồ, T chat, Esc |
+| Roblox | WASD, Space, F1 + chuột camera, lăn chuột zoom (cần WebDriverAgent), Esc, / chat |
+| Genshin Impact | WASD, F1 camera, chuột trái đánh, E kỹ năng, Q nộ, Space nhảy, Shift lướt, 1–4 đổi nhân vật, F nhặt, M, B, Esc |
+| Liên Quân Mobile, Mobile Legends | WASD **hoặc giữ chuột phải** để chạy về phía con trỏ, Space đánh, **Q/E/R tung chiêu theo hướng chuột**, B về thành, H hồi máu, F bổ trợ, 1/2 mua đồ |
+| Tốc Chiến (Wild Rift) | Chuột phải chạy (như LMHT PC) hoặc phím mũi tên, Q/W/E/R chiêu theo hướng chuột, Space đánh, D/F phép, B về thành |
+| Brawl Stars | WASD, chuột trái bắn về phía con trỏ, E tuyệt chiêu theo hướng chuột, F gadget, Q hypercharge |
+| Clash Royale (dọc) | 1–4 chọn bài rồi click vào sân |
+| Subway Surfers, Temple Run 2 (dọc) | Mũi tên/WASD = vuốt, Space = chạm đúp (ván trượt / năng lực) |
+| Among Us | WASD, E dùng, R báo cáo, Q giết, F phá hoại, Tab bản đồ |
+| FC Mobile | Kiểu FIFA PC: mũi tên di chuyển, S chuyền, W chọc khe, D sút, A tạt, E chạy, Q đổi người |
+| Geometry Dash | Space/↑/W giữ để nhảy |
+
+Vị trí nút trong profile là **ước lượng theo giao diện gốc** của từng game trên iPhone tỉ lệ 19.5:9. Mỗi người có thể
+đã chỉnh giao diện trong game, nên lần đầu hãy căn lại:
 
 1. Mở game trên iPhone, PCM-iOS đang phát.
-2. Trang **Key Mapping** → **Mới** → đặt tên → **Lấy khung hình hiện tại**.
-3. Thêm điểm: nhấp đúp lên ảnh (chạm), hoặc **+ Joystick WASD**, **+ Camera chuột**. Kéo để đặt đúng vị trí.
-4. Chọn điểm → chỉnh Kiểu, Phím (bấm nút rồi nhấn phím hoặc nút chuột), Bán kính, Độ nhạy… → **Lưu profile** →
-   **Kích hoạt**.
-5. Trang **Phản chiếu**: bật **Key Mapping**; với game bắn súng bật **Khóa chuột** (Ctrl+Alt để thoát) và **Gaming Mode**.
+2. Trang **Key Mapping** → chọn profile của game → **Lấy khung hình**.
+3. Kéo từng nút cho trùng nút thật trên ảnh. Joystick: kéo tâm; chỉnh **Bán kính** cho bằng vòng joystick của game.
+   Kỹ năng MOBA: **Chọn vị trí nhân vật** (thường giữa màn hình).
+4. **Lưu profile** → **Kích hoạt**.
+5. Khi chơi: thanh công cụ bật **Key Mapping** (Ctrl+Alt+K) và **Hiện phím** (Ctrl+Alt+O) để thấy chữ phím đè lên game.
+   Game bắn súng: nhấn **F1** để vào/ra chế độ bắn (khóa chuột + ngắm), như BlueStacks. Ctrl+Alt luôn thoát khóa chuột.
 
-| Kiểu | Hành vi |
-| --- | --- |
-| Chạm | Giữ phím = giữ ngón tại điểm |
-| Chạm lặp | Giữ phím = chạm liên tục theo chu kỳ |
-| Vuốt | Nhấn phím = vuốt từ điểm đầu tới điểm kết thúc trong thời gian đặt |
-| Joystick | 4 phím điều khiển một ngón quanh tâm trong bán kính |
-| Camera chuột | Chuột (khi khóa) kéo ngón quanh tâm; ra khỏi bán kính thì nhấc và đặt lại |
+**Khôi phục mẫu** chép lại các profile gốc nếu bạn sửa hỏng. **Mới / Nhân bản / Nhập / Xuất** để tạo profile cho game
+khác và chia sẻ cho bạn bè (tệp `.json`).
 
-**Giới hạn quan trọng:** Bluetooth HID chỉ có **một** con trỏ. Mỗi lúc chỉ một thao tác chạm được giữ. Nhấn thêm phím
-khác trong khi đang giữ sẽ bị bỏ qua và PCM-iOS hiện cảnh báo. WebDriverAgent có nhiều ngón nhưng thực hiện cử chỉ sau
-khi thả phím, không hợp game hành động.
+### Các kiểu điều khiển
+
+| Kiểu | Giống BlueStacks | Hành vi |
+| --- | --- | --- |
+| Chạm | Tap spot | Giữ phím = giữ ngón tại điểm |
+| Chạm lặp | Repeated tap | Giữ phím = chạm liên tục theo chu kỳ |
+| Vuốt | Swipe | Nhấn phím = vuốt từ điểm đầu tới điểm cuối |
+| D-pad / Joystick | D-pad | 4 phím đẩy một ngón quanh tâm trong bán kính |
+| Ngắm & xoay camera | Aim, pan & shoot | Rê chuột kéo ngón quanh tâm; ra khỏi bán kính thì nhấc và đặt lại. Bật bằng phím chế độ bắn (F1) hoặc Khóa chuột |
+| Nhìn tự do | Free look | Giữ phím (Alt) + rê chuột: nhìn quanh mà không đổi hướng chạy |
+| Kỹ năng MOBA | Skill cast | Giữ phím: ngón đặt lên nút kỹ năng, kéo theo hướng con trỏ so với nhân vật (xa hơn = tầm xa hơn); nhả phím = tung chiêu |
+| Di chuyển theo chuột | MOBA D-pad / move | Giữ phím (chuột phải): nhân vật chạy về phía con trỏ |
+| Zoom | Zoom | Lăn chuột = chụm/mở 2 ngón (cần WebDriverAgent) |
+| Macro | Macro | Nhấn phím = chạm lần lượt nhiều điểm (bấm **Ghi macro** rồi bấm các điểm trên ảnh) |
+
+### Một ngón tay khi dùng Bluetooth
+
+Bluetooth HID (bridge ESP32 hoặc Bluetooth của laptop) chỉ có **một** con trỏ, tức một ngón. PCM-iOS chia ngón như sau:
+
+* Nút hành động (bắn, nhảy, kỹ năng, macro, nhìn tự do) **mượn ngón** của joystick/camera đang giữ: joystick nhấc lên,
+  nút được bấm, rồi joystick tự giữ lại nếu bạn vẫn đang nhấn W/A/S/D.
+* Joystick và camera không chạy cùng lúc: đang đi thì rê chuột không xoay camera (thanh trạng thái báo một lần).
+* Zoom cần 2 ngón nên không chạy qua Bluetooth.
+
+WebDriverAgent có nhiều ngón nhưng thực hiện cử chỉ sau khi thả phím, không hợp game hành động. Game cần đi + ngắm cùng
+lúc (PUBG, Free Fire, CoD) chơi được ở mức "từng thao tác", không mượt như trình giả lập Android, vì giới hạn này đến
+từ iOS chứ không phải PCM-iOS.
 
 ### Định dạng tệp profile
 
-`%APPDATA%\PCM-iOS\keymaps\<tên>.json`:
+`%APPDATA%\PCM-iOS\keymaps\<tên>.json` (profile gốc nằm ở `profiles\` cạnh `PCM-iOS.exe`; tạo lại bằng
+`tools/gen_profiles.py`):
 
 ```json
 {
@@ -145,17 +188,26 @@ khi thả phím, không hợp game hành động.
   "name": "MOBA mau",
   "app": "Tên game",
   "landscape": true,
+  "lockKey": "F1",
   "mappings": [
     { "type": "joystick", "label": "Di chuyển", "up": "W", "down": "S", "left": "A", "right": "D",
       "x": 0.16, "y": 0.72, "radius": 0.12 },
+    { "type": "moveto", "label": "Chạy theo chuột", "key": "Mouse2", "x": 0.16, "y": 0.72, "radius": 0.12,
+      "ox": 0.5, "oy": 0.55 },
     { "type": "tap", "label": "Đánh", "key": "Space", "x": 0.88, "y": 0.80 },
+    { "type": "skill", "label": "Chiêu 1", "key": "Q", "x": 0.74, "y": 0.86, "radius": 0.11, "ox": 0.5, "oy": 0.55 },
     { "type": "swipe", "label": "Lướt", "key": "E", "x": 0.5, "y": 0.8, "x2": 0.5, "y2": 0.3, "durationMs": 120 },
     { "type": "repeat", "label": "Nhặt", "key": "F", "x": 0.6, "y": 0.55, "intervalMs": 120 },
-    { "type": "mouselook", "label": "Camera", "x": 0.66, "y": 0.42, "radius": 0.16, "sensitivity": 1.0 }
+    { "type": "mouselook", "label": "Camera", "x": 0.66, "y": 0.42, "radius": 0.16, "sensitivity": 1.0 },
+    { "type": "freelook", "label": "Nhìn tự do", "key": "LeftAlt", "x": 0.78, "y": 0.25, "radius": 0.12 },
+    { "type": "zoom", "label": "Zoom", "key": "WheelUp", "key2": "WheelDown", "x": 0.5, "y": 0.5, "radius": 0.15 },
+    { "type": "macro", "label": "Chạm đúp", "key": "X",
+      "steps": [ { "x": 0.5, "y": 0.5, "holdMs": 30, "delayMs": 60 }, { "x": 0.5, "y": 0.5, "holdMs": 30, "delayMs": 0 } ] }
   ]
 }
 ```
 
-Toạ độ chuẩn hoá 0..1 theo hình đang hiển thị (đã xoay). `radius` tính theo chiều cao hình. Tên phím: `A`–`Z`, `0`–`9`,
-`Space`, `Enter`, `Tab`, `LeftShift`, `LeftCtrl`, `Up`/`Down`/`Left`/`Right`, `F1`–`F12`, `Mouse1`–`Mouse5`,
-`WheelUp`, `WheelDown`… (danh sách đầy đủ trong `src/core/HidUsage.cpp`). Thư mục `profiles/` có 3 profile mẫu.
+Toạ độ chuẩn hoá 0..1 theo hình đang hiển thị (đã xoay). `radius` tính theo chiều cao hình. `ox`/`oy` là vị trí nhân
+vật (gốc của hướng ngắm). `lockKey` là phím bật chế độ bắn. Tên phím: `A`–`Z`, `0`–`9`, `Space`, `Enter`, `Tab`,
+`Escape`, `LeftShift`, `LeftCtrl`, `LeftAlt`, `Up`/`Down`/`Left`/`Right`, `F1`–`F12`, `Mouse1`–`Mouse5`, `WheelUp`,
+`WheelDown`… (danh sách đầy đủ trong `src/core/HidUsage.cpp`).

@@ -4,6 +4,7 @@
 #pragma once
 
 #include <QElapsedTimer>
+#include <QHash>
 #include <QObject>
 #include <QPointer>
 #include <QTimer>
@@ -57,6 +58,7 @@ public slots:
 
 signals:
     void mappingWarning(const QString& message);
+    void mouseLockToggleRequested();  // the profile's shooting-mode key (BlueStacks: F1)
     void calibrationPicked(pcm::control::NormPoint p);
     void textRouteInfo(const QString& message);
 
@@ -65,6 +67,7 @@ private:
     void forwardTouch(const control::TouchCmd& c);
     static hid::InputCode mouseCode(Qt::MouseButton b);
     void typeAsciiViaHid(const QString& text);
+    void flushWarnings();  // shows each distinct warning at most every few seconds
 
     QPointer<ControlBackend> backend_;
     StreamSession* session_ = nullptr;
@@ -82,6 +85,8 @@ private:
     RightClick rightClick_ = RightClick::LongPress;
     control::NormPoint longPressPoint_;
     QString pendingPaste_;
+    QHash<QString, qint64> warnedAt_;
+    QElapsedTimer warnClock_;
 };
 
 }  // namespace pcm

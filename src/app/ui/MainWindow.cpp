@@ -1,5 +1,12 @@
 #include "MainWindow.h"
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include <QApplication>
 #include <QCloseEvent>
 #include <QHBoxLayout>
@@ -19,7 +26,7 @@
 namespace pcm::ui {
 
 namespace {
-enum PageIndex { kDashboard, kDevices, kMirror, kInput, kKeyMap, kPerf, kSettings };
+enum PageIndex { kDashboard, kDevices, kMirror, kInput, kKeyMap, kPerf, kSettings, kAbout };
 }
 
 MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent), c_(c) {
@@ -47,12 +54,14 @@ MainWindow::MainWindow(AppController* c, QWidget* parent) : QMainWindow(parent),
     stack_->addWidget(keymap_);
     stack_->addWidget(new PerformancePage(c_));
     stack_->addWidget(settings);
+    stack_->addWidget(new AboutPage);
     h->addWidget(stack_, 1);
     setCentralWidget(central);
 
     c_->attachVideo(mirror_->video());
 
     connect(nav_, &QListWidget::currentRowChanged, stack_, &QStackedWidget::setCurrentIndex);
+    nav_->setFocusPolicy(Qt::NoFocus);  // arrow keys belong to the iPhone, not the page list
     // setCurrentRow is overloaded, so connect through a lambda.
     connect(dashboard, &DashboardPage::navigate, nav_, [this](int row) { nav_->setCurrentRow(row); });
     connect(mirror_, &MirrorPage::fullscreenRequested, this, &MainWindow::toggleFullscreen);
@@ -157,7 +166,7 @@ void MainWindow::buildSidebar() {
         {Glyph::Home, QT_TR_NOOP("Tổng quan")},        {Glyph::Phone, QT_TR_NOOP("Thiết bị")},
         {Glyph::Screen, QT_TR_NOOP("Phản chiếu")},     {Glyph::Mouse, QT_TR_NOOP("Bàn phím & chuột")},
         {Glyph::Game, QT_TR_NOOP("Key Mapping")},      {Glyph::Speed, QT_TR_NOOP("Hiệu suất")},
-        {Glyph::Settings, QT_TR_NOOP("Cài đặt")},
+        {Glyph::Settings, QT_TR_NOOP("Cài đặt")},      {Glyph::Info, QT_TR_NOOP("Giới thiệu & Credits")},
     };
     for (const auto& it : items) nav_->addItem(new QListWidgetItem(glyphIcon(it.g), tr(it.text)));
     v->addWidget(nav_, 1);
@@ -177,6 +186,7 @@ void MainWindow::buildShortcuts() {
         c_->setMouseLock(!v->mouseLocked());
     });
     add(QKeySequence("Ctrl+Alt+K"), [this] { c_->setMappingEnabled(!c_->settings().mappingEnabled); });
+    add(QKeySequence("Ctrl+Alt+O"), [this] { c_->setOverlayKeys(!c_->settings().overlayKeys); });
     add(QKeySequence("Ctrl+Alt+G"), [this] { c_->setGamingMode(!c_->gamingMode()); });
     add(QKeySequence("Ctrl+Alt+S"), [this] { c_->screenshot(); });
     add(QKeySequence("Ctrl+Alt+T"), [this] { promptSendText(); });
@@ -220,8 +230,34 @@ void MainWindow::promptSendText() {
 
 void MainWindow::retheme() {
     applyTheme(c_->settings().theme);
-    const Glyph glyphs[] = {Glyph::Home, Glyph::Phone, Glyph::Screen, Glyph::Mouse, Glyph::Game, Glyph::Speed, Glyph::Settings};
-    for (int i = 0; i < nav_->count() && i < 7; ++i) nav_->item(i)->setIcon(glyphIcon(glyphs[i]));
+    const Glyph glyphs[] = {Glyph::Home, Glyph::Phone, Glyph::Screen, Glyph::Mouse,
+                            Glyph::Game, Glyph::Speed, Glyph::Settings, Glyph::Info};
+    const int n = static_cast<int>(sizeof(glyphs) / sizeof(glyphs[0]));
+    for (int i = 0; i < nav_->count() && i < n; ++i) nav_->item(i)->setIcon(glyphIcon(glyphs[i]));
+}
+
+void MainWindow::changeEvent(QEvent* e) {
+    QMainWindow::changeEvent(e);
+    // Coming back from Chrome / the taskbar: give the keyboard straight back
+    // to the iPhone picture instead of whatever toolbar control had it.
+    if (e->type() == QEvent::ActivationChange && isActiveWindow() && stack_->currentWidget() == mirror_ &&
+        !QApplication::activeModalWidget() && !QApplication::activePopupWidget())
+        mirror_->focusVideo();
+}
+
+bool MainWindow::nativeEvent(const QByteArray& type, void* message, qintptr* result) {
+#ifdef _WIN32
+    if (type == "windows_generic_MSG") {
+        const MSG* msg = static_cast<const MSG*>(message);
+        // A lone Alt or F10 would put the window into menu mode (no menu bar here),
+        // and the next keys would go nowhere. Alt is a game key (free look).
+        if (msg->message == WM_SYSCOMMAND && (msg->wParam & 0xFFF0) == SC_KEYMENU && msg->lParam == 0) {
+            *result = 0;
+            return true;
+        }
+    }
+#endif
+    return QMainWindow::nativeEvent(type, message, result);
 }
 
 void MainWindow::closeEvent(QCloseEvent* e) {

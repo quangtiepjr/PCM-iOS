@@ -1,0 +1,114 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Subway Surfers",
+  "app": "Subway Surfers — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": false,
+  "mappings": [
+    {
+      "type": "swipe",
+      "label": "Sang trái",
+      "key": "Left",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.2,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Sang phải",
+      "key": "Right",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.8,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Nhảy",
+      "key": "Up",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.35,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Lăn",
+      "key": "Down",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.85,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Sang trái",
+      "key": "A",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.2,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Sang phải",
+      "key": "D",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.8,
+      "y2": 0.6,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Nhảy",
+      "key": "W",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.35,
+      "durationMs": 90
+    },
+    {
+      "type": "swipe",
+      "label": "Lăn",
+      "key": "S",
+      "x": 0.5,
+      "y": 0.6,
+      "x2": 0.5,
+      "y2": 0.85,
+      "durationMs": 90
+    },
+    {
+      "type": "macro",
+      "label": "Ván trượt (chạm đúp)",
+      "key": "Space",
+      "steps": [
+        {
+          "x": 0.5,
+          "y": 0.5,
+          "holdMs": 30,
+          "delayMs": 60
+        },
+        {
+          "x": 0.5,
+          "y": 0.5,
+          "holdMs": 30,
+          "delayMs": 0
+        }
+      ]
+    },
+    {
+      "type": "tap",
+      "label": "Tạm dừng",
+      "key": "Escape",
+      "x": 0.08,
+      "y": 0.05
+    }
+  ]
+}

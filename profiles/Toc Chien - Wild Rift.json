@@ -1,0 +1,104 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Toc Chien - Wild Rift",
+  "app": "Liên Minh Huyền Thoại: Tốc Chiến (Wild Rift) — di chuyển bằng chuột phải như LMHT PC, hoặc phím mũi tên — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "mappings": [
+    {
+      "type": "moveto",
+      "label": "Chạy theo chuột",
+      "key": "Mouse2",
+      "x": 0.16,
+      "y": 0.72,
+      "radius": 0.13,
+      "ox": 0.5,
+      "oy": 0.55
+    },
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "Up",
+      "down": "Down",
+      "left": "Left",
+      "right": "Right",
+      "x": 0.16,
+      "y": 0.72,
+      "radius": 0.13
+    },
+    {
+      "type": "tap",
+      "label": "Đánh thường",
+      "key": "Space",
+      "x": 0.9,
+      "y": 0.8
+    },
+    {
+      "type": "skill",
+      "label": "Q",
+      "key": "Q",
+      "x": 0.77,
+      "y": 0.88,
+      "radius": 0.11,
+      "ox": 0.5,
+      "oy": 0.55
+    },
+    {
+      "type": "skill",
+      "label": "W",
+      "key": "W",
+      "x": 0.79,
+      "y": 0.69,
+      "radius": 0.11,
+      "ox": 0.5,
+      "oy": 0.55
+    },
+    {
+      "type": "skill",
+      "label": "E",
+      "key": "E",
+      "x": 0.86,
+      "y": 0.59,
+      "radius": 0.11,
+      "ox": 0.5,
+      "oy": 0.55
+    },
+    {
+      "type": "skill",
+      "label": "R (chiêu cuối)",
+      "key": "R",
+      "x": 0.95,
+      "y": 0.54,
+      "radius": 0.11,
+      "ox": 0.5,
+      "oy": 0.55
+    },
+    {
+      "type": "tap",
+      "label": "Phép D",
+      "key": "D",
+      "x": 0.64,
+      "y": 0.89
+    },
+    {
+      "type": "tap",
+      "label": "Phép F",
+      "key": "F",
+      "x": 0.7,
+      "y": 0.89
+    },
+    {
+      "type": "tap",
+      "label": "Về thành",
+      "key": "B",
+      "x": 0.53,
+      "y": 0.9
+    },
+    {
+      "type": "tap",
+      "label": "Trang bị kích hoạt",
+      "key": "4",
+      "x": 0.58,
+      "y": 0.89
+    }
+  ]
+}

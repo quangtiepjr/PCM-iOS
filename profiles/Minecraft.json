@@ -1,0 +1,140 @@
+{
+  "format": "pcm-keymap/1",
+  "name": "Minecraft",
+  "app": "Minecraft (Bedrock) — đặt Cài đặt > Cảm ứng > sơ đồ điều khiển \"Joystick\" — Vị trí mặc định ước lượng theo giao diện gốc của game: bấm \"Lấy khung hình\" rồi kéo các nút cho khớp.",
+  "landscape": true,
+  "lockKey": "F1",
+  "mappings": [
+    {
+      "type": "joystick",
+      "label": "Di chuyển",
+      "up": "W",
+      "down": "S",
+      "left": "A",
+      "right": "D",
+      "x": 0.15,
+      "y": 0.72,
+      "radius": 0.12
+    },
+    {
+      "type": "tap",
+      "label": "Nhảy",
+      "key": "Space",
+      "x": 0.9,
+      "y": 0.76
+    },
+    {
+      "type": "tap",
+      "label": "Ngồi (sneak)",
+      "key": "LeftShift",
+      "x": 0.9,
+      "y": 0.58
+    },
+    {
+      "type": "mouselook",
+      "label": "Ngắm / camera",
+      "x": 0.66,
+      "y": 0.4,
+      "radius": 0.2,
+      "sensitivity": 1.0
+    },
+    {
+      "type": "tap",
+      "label": "Đào / đánh (giữ)",
+      "key": "Mouse1",
+      "x": 0.5,
+      "y": 0.5
+    },
+    {
+      "type": "tap",
+      "label": "Đặt / dùng",
+      "key": "Mouse2",
+      "x": 0.5,
+      "y": 0.5
+    },
+    {
+      "type": "tap",
+      "label": "Ô 1",
+      "key": "1",
+      "x": 0.316,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 2",
+      "key": "2",
+      "x": 0.362,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 3",
+      "key": "3",
+      "x": 0.408,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 4",
+      "key": "4",
+      "x": 0.454,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 5",
+      "key": "5",
+      "x": 0.5,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 6",
+      "key": "6",
+      "x": 0.546,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 7",
+      "key": "7",
+      "x": 0.592,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 8",
+      "key": "8",
+      "x": 0.638,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Ô 9",
+      "key": "9",
+      "x": 0.684,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Túi đồ",
+      "key": "E",
+      "x": 0.73,
+      "y": 0.94
+    },
+    {
+      "type": "tap",
+      "label": "Trò chuyện",
+      "key": "T",
+      "x": 0.44,
+      "y": 0.05
+    },
+    {
+      "type": "tap",
+      "label": "Tạm dừng",
+      "key": "Escape",
+      "x": 0.5,
+      "y": 0.05
+    }
+  ]
+}

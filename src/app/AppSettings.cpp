@@ -64,6 +64,8 @@ AppSettings AppSettings::load() {
     s.wdaPort = q.value("wdaPort", s.wdaPort).toInt();
     s.activeProfile = q.value("activeProfile", s.activeProfile).toString();
     s.mappingEnabled = q.value("mappingEnabled", s.mappingEnabled).toBool();
+    s.overlayKeys = q.value("overlayKeys", s.overlayKeys).toBool();
+    s.overlayOpacity = std::clamp(q.value("overlayOpacity", s.overlayOpacity).toInt(), 10, 100);
     q.endGroup();
 
     // Sanitise values edited by hand.
@@ -113,6 +115,8 @@ void AppSettings::save() const {
     q.setValue("wdaPort", wdaPort);
     q.setValue("activeProfile", activeProfile);
     q.setValue("mappingEnabled", mappingEnabled);
+    q.setValue("overlayKeys", overlayKeys);
+    q.setValue("overlayOpacity", overlayOpacity);
     q.endGroup();
 }
 

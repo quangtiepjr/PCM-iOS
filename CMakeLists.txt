@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.21)
 
 project(PCM-iOS
-    VERSION 0.9.0
+    VERSION 0.10.0
     DESCRIPTION "PC Mirroring for iOS - iPhone screen mirroring & desktop control over USB"
     HOMEPAGE_URL "https://github.com/your-org/PCM-iOS"
     LANGUAGES CXX)

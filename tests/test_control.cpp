@@ -276,6 +276,237 @@ TEST(mapping_mouselook_recenters) {
     CHECK_EQ(e.activeTouches(), 0);
 }
 
+namespace {
+int countPhase(const std::vector<TouchCmd>& v, TouchPhase ph) {
+    int n = 0;
+    for (const auto& c : v) n += c.phase == ph;
+    return n;
+}
+}  // namespace
+
+TEST(mapping_single_finger_action_borrows_from_joystick) {
+    mapping::Profile p;
+    mapping::Mapping j, fire;
+    j.type = mapping::MappingType::Joystick;
+    j.point = {0.2f, 0.7f};
+    j.radius = 0.1f;
+    j.up = hid::fromName("W");
+    j.down = hid::fromName("S");
+    j.left = hid::fromName("A");
+    j.right = hid::fromName("D");
+    fire.type = mapping::MappingType::Tap;
+    fire.key = hid::fromName("Space");
+    fire.point = {0.9f, 0.6f};
+    p.mappings = {j, fire};
+
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setAspect(2.0f);
+    e.setMaxTouches(1);  // Bluetooth pointer
+    e.setProfile(p);
+    e.onKey(j.up, true, 0);         // Down + Move (walking)
+    e.onKey(fire.key, true, 10);    // joystick lifts, tap goes down
+    CHECK_EQ(r.cmds.size(), 4u);
+    CHECK(r.cmds[2].phase == TouchPhase::Up);
+    CHECK(r.cmds[3].phase == TouchPhase::Down);
+    CHECK_NEAR(r.cmds[3].p.x, 0.9, 1e-6);
+    CHECK(e.takeWarnings().empty());
+    e.onKey(fire.key, false, 20);   // tap lifts, joystick presses again and walks on
+    CHECK_EQ(r.cmds.size(), 7u);
+    CHECK(r.cmds[4].phase == TouchPhase::Up);
+    CHECK(r.cmds[5].phase == TouchPhase::Down);
+    CHECK_NEAR(r.cmds[5].p.x, 0.2, 1e-6);
+    CHECK(r.cmds[6].phase == TouchPhase::Move);
+    CHECK_NEAR(r.cmds[6].p.y, 0.6, 1e-5);
+    e.onKey(j.up, false, 30);
+    CHECK(r.cmds.back().phase == TouchPhase::Up);
+    CHECK_EQ(e.activeTouches(), 0);
+}
+
+TEST(mapping_joystick_released_while_lent_does_not_resume) {
+    mapping::Profile p;
+    mapping::Mapping j, t;
+    j.type = mapping::MappingType::Joystick;
+    j.point = {0.2f, 0.7f};
+    j.up = hid::fromName("W");
+    t.type = mapping::MappingType::Tap;
+    t.key = hid::fromName("R");
+    t.point = {0.8f, 0.8f};
+    p.mappings = {j, t};
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.onKey(j.up, true, 0);
+    e.onKey(t.key, true, 1);
+    e.onKey(j.up, false, 2);  // released while the tap holds the finger: nothing to send
+    const size_t before = r.cmds.size();
+    e.onKey(t.key, false, 3);
+    CHECK_EQ(r.cmds.size(), before + 1);  // only the tap's Up
+    CHECK_EQ(e.activeTouches(), 0);
+    CHECK(e.takeWarnings().empty());
+}
+
+TEST(mapping_skill_cast_aims_toward_cursor) {
+    mapping::Profile p;
+    mapping::Mapping s;
+    s.type = mapping::MappingType::SkillCast;
+    s.key = hid::fromName("Q");
+    s.point = {0.8f, 0.8f};
+    s.origin = {0.5f, 0.5f};
+    s.radius = 0.1f;
+    p.mappings.push_back(s);
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setAspect(1.0f);
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.onPointer({0.5f, 0.1f});  // 0.4 above the character = full range, straight up
+    e.onKey(s.key, true, 0);
+    CHECK_EQ(r.cmds.size(), 2u);  // Down on the button + Move aimed
+    CHECK(r.cmds[0].phase == TouchPhase::Down);
+    CHECK_NEAR(r.cmds[1].p.x, 0.8, 1e-5);
+    CHECK_NEAR(r.cmds[1].p.y, 0.7, 1e-5);
+    CHECK(e.onPointer({0.6f, 0.5f}));  // 0.1 to the right = quarter range
+    CHECK_NEAR(r.cmds.back().p.x, 0.8 + 0.025, 1e-5);
+    CHECK_NEAR(r.cmds.back().p.y, 0.8, 1e-5);
+    e.onKey(s.key, false, 10);
+    CHECK(r.cmds.back().phase == TouchPhase::Up);
+    CHECK_NEAR(r.cmds.back().p.x, 0.825, 1e-5);  // cast where it was aimed
+    CHECK_EQ(e.activeTouches(), 0);
+    CHECK(!e.onPointer({0.2f, 0.2f}));  // nothing held any more
+}
+
+TEST(mapping_move_to_cursor_follows_cursor) {
+    mapping::Profile p;
+    mapping::Mapping mv;
+    mv.type = mapping::MappingType::MoveToCursor;
+    mv.key = hid::kMouseRight;
+    mv.point = {0.2f, 0.7f};
+    mv.origin = {0.5f, 0.5f};
+    mv.radius = 0.1f;
+    p.mappings.push_back(mv);
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setAspect(1.0f);
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.onPointer({0.9f, 0.5f});
+    CHECK(e.onKey(hid::kMouseRight, true, 0));
+    CHECK_NEAR(r.cmds.back().p.x, 0.3, 1e-5);  // full radius to the right, distance does not matter
+    e.onPointer({0.5f, 0.9f});
+    CHECK_NEAR(r.cmds.back().p.x, 0.2, 1e-5);
+    CHECK_NEAR(r.cmds.back().p.y, 0.8, 1e-5);
+    e.onKey(hid::kMouseRight, false, 5);
+    CHECK(r.cmds.back().phase == TouchPhase::Up);
+    CHECK_EQ(e.activeTouches(), 0);
+}
+
+TEST(mapping_zoom_needs_two_fingers) {
+    mapping::Profile p;
+    mapping::Mapping z;
+    z.type = mapping::MappingType::Zoom;
+    z.key = hid::kWheelUp;
+    z.key2 = hid::kWheelDown;
+    z.point = {0.5f, 0.5f};
+    z.radius = 0.2f;
+    p.mappings.push_back(z);
+
+    Recorder one;
+    mapping::MappingEngine e1;
+    e1.setSink(one.sink());
+    e1.setMaxTouches(1);
+    e1.setProfile(p);
+    CHECK(e1.onKey(hid::kWheelUp, true, 0));
+    CHECK(one.cmds.empty());
+    CHECK_EQ(e1.takeWarnings().size(), 1u);
+
+    Recorder two;
+    mapping::MappingEngine e2;
+    e2.setSink(two.sink());
+    e2.setAspect(1.0f);
+    e2.setMaxTouches(2);
+    e2.setProfile(p);
+    e2.onKey(hid::kWheelUp, true, 0);
+    e2.onKey(hid::kWheelUp, false, 0);
+    CHECK_EQ(countPhase(two.cmds, TouchPhase::Down), 2);
+    CHECK(two.cmds[0].slot != two.cmds[1].slot);
+    for (int64_t t = 0; t <= 300'000; t += 10'000) e2.tick(t);
+    CHECK_EQ(countPhase(two.cmds, TouchPhase::Up), 2);
+    CHECK_NEAR(two.cmds.back().p.x, 0.7, 1e-5);  // fingers spread to the full radius
+    CHECK_EQ(e2.activeTouches(), 0);
+}
+
+TEST(mapping_macro_runs_steps_in_order) {
+    mapping::Profile p;
+    mapping::Mapping m;
+    m.type = mapping::MappingType::Macro;
+    m.key = hid::fromName("X");
+    m.steps = {{{0.1f, 0.1f}, 40, 60}, {{0.2f, 0.2f}, 40, 60}, {{0.3f, 0.3f}, 40, 0}};
+    p.mappings.push_back(m);
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.onKey(m.key, true, 0);
+    CHECK_EQ(e.activeTouches(), 1);
+    for (int64_t t = 0; t <= 400'000; t += 5'000) e.tick(t);
+    CHECK_EQ(countPhase(r.cmds, TouchPhase::Down), 3);
+    CHECK_EQ(countPhase(r.cmds, TouchPhase::Up), 3);
+    CHECK_NEAR(r.cmds[2].p.x, 0.2, 1e-6);  // second Down
+    CHECK_EQ(e.activeTouches(), 0);
+    CHECK(!e.hasPendingWork());
+}
+
+TEST(mapping_free_look_follows_pointer_within_radius) {
+    mapping::Profile p;
+    mapping::Mapping f;
+    f.type = mapping::MappingType::FreeLook;
+    f.key = hid::kLeftAlt;
+    f.point = {0.8f, 0.3f};
+    f.radius = 0.1f;
+    p.mappings.push_back(f);
+    Recorder r;
+    mapping::MappingEngine e;
+    e.setSink(r.sink());
+    e.setAspect(1.0f);
+    e.setMaxTouches(1);
+    e.setProfile(p);
+    e.onPointer({0.5f, 0.5f});
+    e.onKey(hid::kLeftAlt, true, 0);
+    CHECK(r.cmds.back().phase == TouchPhase::Down);
+    CHECK(e.onPointer({0.55f, 0.5f}));
+    CHECK_NEAR(r.cmds.back().p.x, 0.85, 1e-5);
+    e.onPointer({0.95f, 0.5f});  // far beyond the radius: clamped
+    CHECK_NEAR(r.cmds.back().p.x, 0.9, 1e-5);
+    e.onKey(hid::kLeftAlt, false, 5);
+    CHECK(r.cmds.back().phase == TouchPhase::Up);
+    CHECK_EQ(e.activeTouches(), 0);
+}
+
+TEST(mapping_type_names_roundtrip) {
+    using mapping::MappingType;
+    for (MappingType t : {MappingType::Tap, MappingType::RepeatTap, MappingType::Swipe, MappingType::Joystick,
+                          MappingType::MouseLook, MappingType::FreeLook, MappingType::SkillCast,
+                          MappingType::MoveToCursor, MappingType::Zoom, MappingType::Macro})
+        CHECK(mapping::mappingTypeFromString(mapping::toString(t)) == t);
+    CHECK(mapping::mappingTypeFromString("dpad") == MappingType::Joystick);
+}
+
+TEST(hid_short_names) {
+    CHECK(hid::shortName(hid::kMouseLeft) == "LMB");
+    CHECK(hid::shortName(hid::kLeftShift) == "Shift");
+    CHECK(hid::shortName(hid::fromName("Space")) == "Space");
+    CHECK(hid::shortName(hid::fromName("W")) == "W");
+    CHECK(hid::shortName(hid::kKeyUp) == "\xE2\x86\x91");
+    CHECK(hid::shortName(0).empty());
+}
+
 TEST(pointer_tracker_homing_uses_big_steps) {
     control::PointerTracker t;
     control::PointerConfig cfg;  // defaults: maxStep 24, homeStep 127

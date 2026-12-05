@@ -1,5 +1,7 @@
 #include "AppController.h"
 
+#include "mapping/OverlayBuilder.h"
+
 #include <QClipboard>
 #include <QCoreApplication>
 #include <QDateTime>
@@ -48,7 +50,8 @@ AppController::AppController(QObject* parent)
     perf_ = new PerfMonitor(this);
     input_->setSession(session_);
 
-    keymaps_.installSamples(QCoreApplication::applicationDirPath() + "/profiles");
+    keymaps_.setSamplesDir(QCoreApplication::applicationDirPath() + "/profiles");
+    keymaps_.installSamples(keymaps_.samplesDir());
 
     connect(devices_, &DeviceManager::deviceReady, this, &AppController::onDeviceReady);
     connect(devices_, &DeviceManager::deviceRemoved, this, &AppController::onDeviceRemoved);
@@ -161,8 +164,32 @@ void AppController::attachVideo(VideoWidget* video) {
     connect(video, &VideoWidget::lockedButton, input_, &InputRouter::onLockedButton);
     connect(video, &VideoWidget::focusLost, input_, &InputRouter::onFocusLost);
     connect(video, &VideoWidget::mouseLockChanged, input_, &InputRouter::setMouseLocked);
+    connect(input_, &InputRouter::mouseLockToggleRequested, this,
+            [this] { if (video_) setMouseLock(!video_->mouseLocked()); });
 
     applySettings();
+}
+
+void AppController::refreshOverlay() {
+    auto* r = video_ ? video_->renderer() : nullptr;
+    if (!r) return;
+    const bool visible = settings_.overlayKeys && settings_.mappingEnabled;
+    r->setOverlay(visible ? buildOverlay(input_->profile()) : std::vector<OverlayItem>{},
+                  static_cast<float>(settings_.overlayOpacity) / 100.f, visible);
+}
+
+void AppController::setOverlayKeys(bool on) {
+    if (settings_.overlayKeys == on) return;
+    settings_.overlayKeys = on;
+    settings_.save();
+    refreshOverlay();
+    emit overlayKeysChanged(on);
+}
+
+void AppController::setOverlayOpacity(int percent) {
+    settings_.overlayOpacity = std::clamp(percent, 10, 100);
+    settings_.save();
+    refreshOverlay();
 }
 
 proto::StreamConfig AppController::streamConfig() const {
@@ -211,6 +238,7 @@ void AppController::applySettings() {
 
     if (settings_.mappingEnabled && !settings_.activeProfile.isEmpty()) activateProfile(settings_.activeProfile);
     input_->setMappingActive(settings_.mappingEnabled);
+    refreshOverlay();
 }
 
 void AppController::createBackend() {
@@ -355,6 +383,7 @@ void AppController::activateProfile(const QString& name) {
     settings_.activeProfile = name;
     settings_.save();
     input_->setProfile(*p);
+    refreshOverlay();
     emit mappingChanged(settings_.mappingEnabled, name);
 }
 
