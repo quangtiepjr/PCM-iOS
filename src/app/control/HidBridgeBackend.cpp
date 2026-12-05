@@ -148,7 +148,7 @@ void HidBridgeBackend::handleFrame(const bridge::Frame& f) {
             lastPongUs_ = now;
             bleConnected_ = f.payload[4] != 0;
             if (f.payload.size() >= 10) connIntervalUnits_ = f.payload[8] | (f.payload[9] << 8);
-            const QString fw = QStringLiteral("%1.%2").arg(f.payload[6]).arg(f.payload[7]);
+            const QString fw = QStringLiteral("%1.%2").arg(int(f.payload[6])).arg(int(f.payload[7]));
             if (bleConnected_)
                 setState(control::BackendState::Ready,
                          tr("Bridge %1 (fw %2) — iPhone đã kết nối Bluetooth").arg(port_, fw));
