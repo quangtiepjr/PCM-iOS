@@ -1,0 +1,97 @@
+name: PCM-iOS (Windows)
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  core-and-protocol:
+    name: Core tests + protocol interop (Linux)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y ninja-build ffmpeg
+      - name: Build & unit tests (GCC, ASan/UBSan)
+        run: |
+          cmake --preset core-only -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined" -DPCM_WARNINGS_AS_ERRORS=ON
+          cmake --build --preset core-only
+          ctest --preset core
+      - name: Fake device -> pcm_probe -> ffprobe
+        run: |
+          ffmpeg -loglevel error -f lavfi -i testsrc2=size=1170x2532:rate=60 -t 4 \
+                 -c:v libx264 -tune zerolatency -bf 0 -g 120 -pix_fmt yuv420p /tmp/t.h264
+          python3 tools/fake_device.py /tmp/t.h264 --once &
+          sleep 2
+          ./build/core/pcm_probe 127.0.0.1 41720 3 /tmp/dump.h264
+          ffprobe -v error -count_frames -show_entries stream=codec_name,width,height,nb_read_frames /tmp/dump.h264
+
+  windows:
+    name: PCM-iOS.exe + portable ZIP + installer
+    runs-on: windows-2022
+    needs: core-and-protocol
+    env:
+      FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-n7.1-latest-win64-lgpl-shared-7.1.zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt 6
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: FFmpeg (LGPL, shared, with D3D11VA)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest $env:FFMPEG_URL -OutFile ffmpeg.zip
+          Expand-Archive ffmpeg.zip -DestinationPath C:\ffmpeg
+          $dir = (Get-ChildItem C:\ffmpeg -Directory | Select-Object -First 1).FullName
+          "FFMPEG_ROOT=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: Cache vcpkg packages
+        uses: actions/cache@v4
+        with:
+          path: build/release/vcpkg_installed
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+
+      - name: NSIS
+        run: choco install nsis -y --no-progress
+
+      - uses: ilammy/msvc-dev-cmd@v1
+
+      - name: Configure
+        shell: pwsh
+        run: |
+          $env:VCPKG_ROOT = $env:VCPKG_INSTALLATION_ROOT
+          $env:QTDIR = $env:QT_ROOT_DIR
+          cmake --preset windows-release
+
+      - name: Build
+        run: cmake --build --preset windows-release
+
+      - name: Unit tests
+        run: ctest --preset windows-release
+
+      - name: Package
+        working-directory: build/release
+        run: cpack -G "ZIP;NSIS"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PCM-iOS-windows-x64
+          path: |
+            build/release/PCM-iOS-*-win64.zip
+            build/release/PCM-iOS-*-win64.exe
+
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            build/release/PCM-iOS-*-win64.zip
+            build/release/PCM-iOS-*-win64.exe
