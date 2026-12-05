@@ -5,7 +5,7 @@
 | `PCM-iOS-<phiên bản>-win64.exe` | Bộ cài Windows 10/11 x64 (tạo shortcut Start Menu và Desktop, có gỡ cài đặt). |
 | `PCM-iOS-<phiên bản>-win64.zip` | Bản portable. Giải nén rồi chạy `bin\PCM-iOS.exe`, không cần cài. |
 | `PCMCompanion-unsigned.ipa` | Ứng dụng đồng hành trên iPhone (bắt buộc để lấy hình). Chưa ký, phải ký bằng Apple ID của bạn khi cài. |
-| `hid-bridge-esp32s3.bin`, `hid-bridge-xiao_esp32s3.bin` | Firmware cho bridge ESP32-S3 (tùy chọn, để điều khiển iPhone bằng chuột/bàn phím). |
+| `hid-bridge-esp32s3.bin`, `hid-bridge-xiao_esp32s3.bin` | Firmware cho bridge ESP32-S3 (tùy chọn, để điều khiển iPhone bằng chuột/bàn phím). Nạp ở địa chỉ `0x0` bằng trình duyệt, xem [INPUT_GUIDE.md §2.1](https://github.com/quangtiepjr/PCM-iOS/blob/main/docs/INPUT_GUIDE.md). |
 
 ## Cần có
 

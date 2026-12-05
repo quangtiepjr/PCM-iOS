@@ -22,9 +22,11 @@ jobs:
       - name: Name binaries by board
         run: |
           mkdir -p out
+          # Merged image (bootloader + partitions + app): flash at 0x0 on a blank board.
           for d in firmware/hid-bridge/.pio/build/*/; do
             env=$(basename "$d")
-            cp "$d/firmware.bin" "out/hid-bridge-$env.bin"
+            test -f "$d/firmware_merged.bin"
+            cp "$d/firmware_merged.bin" "out/hid-bridge-$env.bin"
           done
           ls -l out
       - uses: actions/upload-artifact@v4

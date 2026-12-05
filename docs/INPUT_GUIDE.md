@@ -16,7 +16,16 @@
 Phần cứng: bất kỳ board **ESP32-S3** có cổng USB native (ESP32-S3-DevKitC-1, Seeed XIAO ESP32S3, LilyGO
 T-Dongle-S3…). Board cắm vào PC, iPhone kết nối với board bằng Bluetooth.
 
-Nạp firmware:
+Nạp firmware **không cần cài gì** (Chrome hoặc Edge trên Windows):
+
+1. Tải `hid-bridge-esp32s3.bin` (DevKitC và phần lớn board S3) hoặc `hid-bridge-xiao_esp32s3.bin` (Seeed XIAO) từ
+   trang Release, hoặc Actions → "HID bridge firmware" → Artifacts.
+2. Cắm board vào PC bằng cổng USB native (trên DevKitC là cổng ghi "USB", không phải "UART").
+3. Mở https://espressif.github.io/esptool-js/ → **Connect** → chọn cổng của board. Nếu không kết nối được: giữ nút
+   **BOOT**, cắm lại cáp rồi thả nút, thử lại.
+4. Flash Address `0x0`, chọn file `.bin` vừa tải → **Program**. Xong thì rút ra cắm lại board.
+
+Hoặc nạp từ mã nguồn:
 
 ```bash
 pip install platformio
